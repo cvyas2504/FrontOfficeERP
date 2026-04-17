@@ -1,0 +1,411 @@
+@{
+    ViewData["Title"] = "Cash Center";
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="fas fa-coins me-2"></i>Cash Center</h3>
+</div>
+
+<div id="statusArea"></div>
+
+<!-- Date Picker + Create -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-primary text-white">
+        <i class="fas fa-calendar-day me-2"></i>Select Date
+    </div>
+    <div class="card-body">
+        <div class="row align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Entry Date</label>
+                <input type="date" id="entryDate" class="form-control" value="@ViewBag.SelectedDate">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Remarks</label>
+                <input type="text" id="remarks" class="form-control" placeholder="Optional remarks...">
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" id="btnCreateEntry" onclick="createEntry()"><i class="fas fa-plus me-1"></i>Create Entry</button>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-outline-secondary w-100" onclick="loadDate()"><i class="fas fa-search me-1"></i>Load</button>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-outline-danger w-100" onclick="deleteEntry()" id="btnDeleteEntry" style="display:none;"><i class="fas fa-trash me-1"></i>Delete Day</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Staff Entries -->
+<div id="staffEntriesArea"></div>
+
+<!-- Add Staff Button -->
+<div class="text-end mb-2">
+    <button class="btn btn-success" onclick="showAddStaffForm()" id="btnAddStaff" style="display:none;"><i class="fas fa-user-plus me-1"></i>Add Staff Entry</button>
+</div>
+
+<!-- Add Staff Modal -->
+<div class="modal fade" id="staffModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="staffModalTitle"><i class="fas fa-user-plus me-2"></i>Add Staff Entry</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editStaffId" value="0">
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">Staff Name *</label>
+                        <input type="text" id="staffName" class="form-control" placeholder="Enter staff name" required>
+                    </div>
+                </div>
+                <h6 class="text-primary mt-3"><i class="fas fa-hospital me-1"></i>OPD Details</h6>
+                <div class="row mb-2">
+                    <div class="col-md-3"><label class="form-label">Receipts</label><input type="number" id="opdReceipts" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-3"><label class="form-label">Cash</label><input type="number" id="opdCash" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-3"><label class="form-label">Discount</label><input type="number" id="opdDiscount" class="form-control" value="0" step="0.01"></div>
+                    <div class="col-md-3"><label class="form-label">Refund</label><input type="number" id="opdRefund" class="form-control" value="0" step="0.01"></div>
+                </div>
+                <h6 class="text-primary mt-3"><i class="fas fa-bed me-1"></i>IPD Details</h6>
+                <div class="row mb-2">
+                    <div class="col-md-3"><label class="form-label">Receipts</label><input type="number" id="ipdReceipts" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-3"><label class="form-label">Cash</label><input type="number" id="ipdCash" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-3"><label class="form-label">Discount</label><input type="number" id="ipdDiscount" class="form-control" value="0" step="0.01"></div>
+                    <div class="col-md-3"><label class="form-label">Refund</label><input type="number" id="ipdRefund" class="form-control" value="0" step="0.01"></div>
+                </div>
+                <h6 class="text-primary mt-3"><i class="fas fa-money-bill-wave me-1"></i>Payment Mode</h6>
+                <div class="row mb-2">
+                    <div class="col-md-2"><label class="form-label">Cash</label><input type="number" id="payCash" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-2"><label class="form-label">Cheque/DD</label><input type="number" id="payCheque" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-2"><label class="form-label">Card/DC</label><input type="number" id="payCard" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-2"><label class="form-label">Paytm</label><input type="number" id="payPaytm" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-2"><label class="form-label">Transfer AC</label><input type="number" id="payTransferAC" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                    <div class="col-md-2"><label class="form-label">Transfer HO</label><input type="number" id="payTransferHO" class="form-control" value="0" step="0.01" oninput="calcTotal()"></div>
+                </div>
+                <div class="alert alert-info mt-2"><strong>Total: <span id="calcTotalDisplay">0.00</span></strong></div>
+                <h6 class="text-primary mt-3"><i class="fas fa-coins me-1"></i>Denomination Count</h6>
+                <div class="row mb-2">
+                    <div class="col"><label class="form-label">&#8377;2000</label><input type="number" id="d2000" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;500</label><input type="number" id="d500" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;200</label><input type="number" id="d200" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;100</label><input type="number" id="d100" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;50</label><input type="number" id="d50" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;20</label><input type="number" id="d20" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;10</label><input type="number" id="d10" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;5</label><input type="number" id="d5" class="form-control" value="0" oninput="calcDenom()"></div>
+                    <div class="col"><label class="form-label">&#8377;1</label><input type="number" id="d1" class="form-control" value="0" oninput="calcDenom()"></div>
+                </div>
+                <div class="alert alert-success"><strong>Denomination Total: <span id="calcDenomDisplay">0.00</span></strong></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="btnSaveStaff" onclick="saveStaffEntry()"><i class="fas fa-save me-1"></i>Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Entries -->
+<div class="card shadow-sm mt-4">
+    <div class="card-header bg-dark text-white"><i class="fas fa-history me-2"></i>Recent Entries (Last 10 Days)</div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr><th>Date</th><th>Staff Count</th><th>Total Collection</th><th>Remarks</th><th>Action</th></tr>
+                </thead>
+                <tbody id="recentEntriesBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let currentEntryId = null;
+    const bs = window.baseUrl || '';
+    const loginUserName = '@(ViewBag.LoginUserName?.Replace("'", "\\'") ?? "")';
+    const loginIsAdmin = @(ViewBag.LoginIsAdmin ? "true" : "false");
+    const canCreate = @(ViewBag.CanCreate ? "true" : "false");
+    const canEdit = @(ViewBag.CanEdit ? "true" : "false");
+    const canDelete = @(ViewBag.CanDelete ? "true" : "false");
+
+    // === Status message helper ===
+    function showStatus(message, type) {
+        const area = document.getElementById('statusArea');
+        area.innerHTML = '<div class="alert alert-' + type + ' alert-dismissible fade show"><i class="fas fa-' +
+            (type === 'success' ? 'check-circle' : type === 'danger' ? 'exclamation-circle' : 'info-circle') +
+            ' me-2"></i>' + message +
+            '<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>';
+        setTimeout(function() { area.innerHTML = ''; }, 5000);
+    }
+
+    function loadDate() {
+        const date = document.getElementById('entryDate').value;
+        if (!date) return;
+        window.location.href = bs + '/CashCenter/Index?date=' + date;
+    }
+
+    document.getElementById('entryDate')?.addEventListener('change', loadDate);
+
+    // === Create Entry - FIXED: expects JSON response from controller ===
+    async function createEntry() {
+        const date = document.getElementById('entryDate').value;
+        const remarks = document.getElementById('remarks').value;
+        if (!date) { showStatus('Please select a date.', 'warning'); return; }
+
+        const btn = document.getElementById('btnCreateEntry');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Creating...';
+
+        try {
+            const res = await fetch(bs + '/CashCenter/CreateEntry', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'entryDate=' + encodeURIComponent(date) + '&remarks=' + encodeURIComponent(remarks)
+            });
+
+            if (!res.ok) {
+                showStatus('Server error: ' + res.status + ' ' + res.statusText, 'danger');
+                return;
+            }
+
+            const result = await res.json();
+            if (result.success) {
+                showStatus(result.message, 'success');
+                if (result.entryId) currentEntryId = result.entryId;
+                loadEntryData();
+                document.getElementById('remarks').value = '';
+            } else {
+                showStatus(result.message || 'Failed to create entry.', 'danger');
+            }
+        } catch (e) {
+            showStatus('Network error: ' + e.message, 'danger');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-plus me-1"></i>Create Entry';
+        }
+    }
+
+    function showAddStaffForm() {
+        document.getElementById('editStaffId').value = '0';
+        document.getElementById('staffModalTitle').innerHTML = '<i class="fas fa-user-plus me-2"></i>' + (canCreate ? 'Add Staff Entry' : 'Add My Entry');
+        document.getElementById('staffName').value = canCreate ? '' : loginUserName;
+        document.getElementById('staffName').readOnly = !canCreate && !canEdit;
+        document.getElementById('staffName').classList.toggle('bg-light', !canCreate && !canEdit);
+        ['opdReceipts','opdCash','opdDiscount','opdRefund','ipdReceipts','ipdCash','ipdDiscount','ipdRefund',
+         'payCash','payCheque','payCard','payPaytm','payTransferAC','payTransferHO',
+         'd2000','d500','d200','d100','d50','d20','d10','d5','d1'].forEach(id => { document.getElementById(id).value = '0'; });
+        calcTotal(); calcDenom();
+        new bootstrap.Modal(document.getElementById('staffModal')).show();
+    }
+
+    function editStaff(id, data) {
+        document.getElementById('editStaffId').value = id;
+        document.getElementById('staffModalTitle').innerHTML = '<i class="fas fa-edit me-2"></i>Edit Staff Entry';
+        document.getElementById('staffName').value = data.staffName;
+        document.getElementById('staffName').readOnly = !canEdit;
+        document.getElementById('staffName').classList.toggle('bg-light', !canEdit);
+        document.getElementById('opdReceipts').value = data.opdReceipts;
+        document.getElementById('opdCash').value = data.opdCash;
+        document.getElementById('opdDiscount').value = data.opdDiscount;
+        document.getElementById('opdRefund').value = data.opdRefund;
+        document.getElementById('ipdReceipts').value = data.ipdReceipts;
+        document.getElementById('ipdCash').value = data.ipdCash;
+        document.getElementById('ipdDiscount').value = data.ipdDiscount;
+        document.getElementById('ipdRefund').value = data.ipdRefund;
+        document.getElementById('payCash').value = data.cash;
+        document.getElementById('payCheque').value = data.chequeDD;
+        document.getElementById('payCard').value = data.cardDC;
+        document.getElementById('payPaytm').value = data.paytm;
+        document.getElementById('payTransferAC').value = data.transferAC;
+        document.getElementById('payTransferHO').value = data.transferHO;
+        document.getElementById('d2000').value = data.denom2000;
+        document.getElementById('d500').value = data.denom500;
+        document.getElementById('d200').value = data.denom200;
+        document.getElementById('d100').value = data.denom100;
+        document.getElementById('d50').value = data.denom50;
+        document.getElementById('d20').value = data.denom20;
+        document.getElementById('d10').value = data.denom10;
+        document.getElementById('d5').value = data.denom5;
+        document.getElementById('d1').value = data.denom1;
+        calcTotal(); calcDenom();
+        new bootstrap.Modal(document.getElementById('staffModal')).show();
+    }
+
+    function calcTotal() {
+        const total = gv('opdCash') + gv('ipdCash') + gv('payCash') + gv('payCheque') + gv('payCard') + gv('payPaytm') + gv('payTransferAC') + gv('payTransferHO');
+        document.getElementById('calcTotalDisplay').textContent = total.toFixed(2);
+    }
+    function calcDenom() {
+        const total = (gv('d2000')*2000) + (gv('d500')*500) + (gv('d200')*200) + (gv('d100')*100) + (gv('d50')*50) + (gv('d20')*20) + (gv('d10')*10) + (gv('d5')*5) + gv('d1');
+        document.getElementById('calcDenomDisplay').textContent = total.toFixed(2);
+    }
+    function gv(id) { return parseFloat(document.getElementById(id).value) || 0; }
+
+    // === Save Staff Entry - FIXED: proper JSON error handling ===
+    async function saveStaffEntry() {
+        const name = document.getElementById('staffName').value.trim();
+        if (!name) { alert('Staff name is required.'); return; }
+
+        if (!currentEntryId) {
+            alert('Please create or load an entry first.');
+            return;
+        }
+
+        const editId = document.getElementById('editStaffId').value;
+        const data = {
+            cashCenterEntryId: currentEntryId,
+            staffName: name,
+            opdReceipts: gv('opdReceipts'), opdCash: gv('opdCash'), opdDiscount: gv('opdDiscount'), opdRefund: gv('opdRefund'),
+            ipdReceipts: gv('ipdReceipts'), ipdCash: gv('ipdCash'), ipdDiscount: gv('ipdDiscount'), ipdRefund: gv('ipdRefund'),
+            cash: gv('payCash'), chequeDD: gv('payCheque'), cardDC: gv('payCard'), paytm: gv('payPaytm'), transferAC: gv('payTransferAC'), transferHO: gv('payTransferHO'),
+            denom2000: parseInt(document.getElementById('d2000').value)||0, denom500: parseInt(document.getElementById('d500').value)||0,
+            denom200: parseInt(document.getElementById('d200').value)||0, denom100: parseInt(document.getElementById('d100').value)||0,
+            denom50: parseInt(document.getElementById('d50').value)||0, denom20: parseInt(document.getElementById('d20').value)||0,
+            denom10: parseInt(document.getElementById('d10').value)||0, denom5: parseInt(document.getElementById('d5').value)||0,
+            denom1: parseInt(document.getElementById('d1').value)||0
+        };
+
+        const url = editId > 0 ? bs + '/CashCenter/UpdateStaffEntry?id=' + editId : bs + '/CashCenter/AddStaffEntry';
+        const method = editId > 0 ? 'PUT' : 'POST';
+
+        const btn = document.getElementById('btnSaveStaff');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Saving...';
+
+        try {
+            const res = await fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+
+            if (!res.ok) {
+                alert('Server error: ' + res.status);
+                return;
+            }
+
+            const result = await res.json();
+            if (result.success) {
+                bootstrap.Modal.getInstance(document.getElementById('staffModal')).hide();
+                showStatus(result.message || 'Staff entry saved.', 'success');
+                loadEntryData();
+            } else {
+                alert(result.message || 'Error saving entry.');
+            }
+        } catch (e) {
+            alert('Network error: ' + e.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-save me-1"></i>Save';
+        }
+    }
+
+    async function deleteStaffEntry(id) {
+        if (!confirm('Delete this staff entry?')) return;
+        try {
+            const res = await fetch(bs + '/CashCenter/DeleteStaffEntry/' + id, { method: 'DELETE' });
+            if (res.ok) {
+                const result = await res.json();
+                if (result.success) {
+                    showStatus('Staff entry deleted.', 'success');
+                    loadEntryData();
+                } else {
+                    alert(result.message || 'Delete failed.');
+                }
+            }
+        } catch (e) {
+            alert('Error: ' + e.message);
+        }
+    }
+
+    async function deleteEntry() {
+        if (!currentEntryId) return;
+        if (!confirm('Delete this entire day entry and all staff entries?')) return;
+        try {
+            const res = await fetch(bs + '/CashCenter/DeleteEntry/' + currentEntryId, { method: 'DELETE' });
+            if (res.ok) {
+                const result = await res.json();
+                if (result.success) {
+                    window.location.href = bs + '/CashCenter/Index';
+                } else {
+                    alert(result.message || 'Delete failed.');
+                }
+            }
+        } catch (e) {
+            alert('Error: ' + e.message);
+        }
+    }
+
+    async function loadEntryData() {
+        const date = document.getElementById('entryDate').value;
+        if (!date) return;
+
+        try {
+            const res = await fetch(bs + '/CashCenter/GetEntry?date=' + encodeURIComponent(date));
+            if (!res.ok) {
+                showStatus('Failed to load entry data.', 'danger');
+                return;
+            }
+            const entry = await res.json();
+
+            const area = document.getElementById('staffEntriesArea');
+            const btnAdd = document.getElementById('btnAddStaff');
+            const btnDel = document.getElementById('btnDeleteEntry');
+
+            if (!entry || !entry.id) {
+                area.innerHTML = '<div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>No entry found for this date. Click "Create Entry" to start.</div>';
+                btnAdd.style.display = 'none';
+                btnDel.style.display = 'none';
+                currentEntryId = null;
+                return;
+            }
+
+            currentEntryId = entry.id;
+            var userHasEntry = (entry.userEntries || []).some(function(ue) {
+                return ue.staffName && ue.staffName.toLowerCase() === loginUserName.toLowerCase();
+            });
+            btnAdd.style.display = (canCreate || !userHasEntry) ? '' : 'none';
+            btnAdd.innerHTML = canCreate ? '<i class="fas fa-user-plus me-1"></i>Add Staff Entry' : '<i class="fas fa-user-plus me-1"></i>Add My Entry';
+            btnDel.style.display = canDelete ? '' : 'none';
+            document.getElementById('remarks').value = entry.remarks || '';
+
+            let html = '<div class="card shadow-sm"><div class="card-header bg-success text-white d-flex justify-content-between"><span><i class="fas fa-users me-2"></i>Staff Entries - ' + formatDate(date) + '</span><span class="badge bg-light text-dark">Staff: ' + (entry.userEntries?.length || 0) + '</span></div><div class="card-body p-0"><div class="table-responsive"><table class="table table-hover table-sm mb-0"><thead class="table-light"><tr><th>Staff</th><th>OPD Cash</th><th>IPD Cash</th><th>Cash</th><th>Card/DC</th><th>Online</th><th>Total</th><th>Denom Total</th><th>Diff</th><th>Actions</th></tr></thead><tbody>';
+
+            let grandTotal = 0, grandDenom = 0;
+            (entry.userEntries || []).forEach(function(ue) {
+                const online = (ue.paytm||0) + (ue.transferAC||0) + (ue.transferHO||0);
+                const total = ue.total || 0;
+                const denom = ue.denominationTotal || 0;
+                const diff = total - denom;
+                grandTotal += total;
+                grandDenom += denom;
+                const diffClass = diff === 0 ? 'text-success' : Math.abs(diff) < 1 ? 'text-warning' : 'text-danger';
+                var hasEditAccess = canEdit || (ue.staffName && ue.staffName.toLowerCase() === loginUserName.toLowerCase());
+                var hasDeleteAccess = canDelete;
+                var actBtns = (hasEditAccess || hasDeleteAccess) ? (hasEditAccess ? '<button class="btn btn-sm btn-outline-primary me-1" onclick="editStaff(' + ue.id + ',&#39;' + encodeURIComponent(JSON.stringify(ue)) + '&#39;)"><i class="fas fa-edit"></i></button>' : '') + (hasDeleteAccess ? '<button class="btn btn-sm btn-outline-danger" onclick="deleteStaffEntry(' + ue.id + ')"><i class="fas fa-trash"></i></button>' : '') : '<span class="text-muted" title="Not your entry"><i class="fas fa-lock"></i></span>';
+                html += '<tr><td class="fw-bold">' + escHtml(ue.staffName) + '</td><td>' + (ue.opdCash||0).toFixed(2) + '</td><td>' + (ue.ipdCash||0).toFixed(2) + '</td><td>' + (ue.cash||0).toFixed(2) + '</td><td>' + (ue.cardDC||0).toFixed(2) + '</td><td>' + online.toFixed(2) + '</td><td class="fw-bold">' + total.toFixed(2) + '</td><td>' + denom.toFixed(2) + '</td><td class="fw-bold ' + diffClass + '">' + diff.toFixed(2) + '</td><td>' + actBtns + '</td></tr>';
+            });
+
+            const grandDiff = grandTotal - grandDenom;
+            html += '<tr class="table-dark"><td class="fw-bold">GRAND TOTAL</td><td colspan="5"></td><td class="fw-bold">' + grandTotal.toFixed(2) + '</td><td class="fw-bold">' + grandDenom.toFixed(2) + '</td><td class="fw-bold ' + (grandDiff===0?'text-success':'text-danger') + '">' + grandDiff.toFixed(2) + '</td><td></td></tr>';
+            html += '</tbody></table></div></div></div>';
+            area.innerHTML = html;
+        } catch (e) {
+            showStatus('Error loading data: ' + e.message, 'danger');
+        }
+    }
+
+    function formatDate(d) {
+        if (!d) return '';
+        return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function escHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    // Initial load
+    document.addEventListener('DOMContentLoaded', function() { loadEntryData(); });
+</script>
+}

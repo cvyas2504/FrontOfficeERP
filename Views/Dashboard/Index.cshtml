@@ -1,0 +1,517 @@
+@model FrontOfficeERP.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var isAdmin = ViewBag.IsAdmin as bool? ?? false;
+}
+
+@* ========== LIVE NOTIFICATION FEED (Top Banner) ========== *@
+<div id="liveFeedContainer" class="position-relative mb-3" style="height:42px; overflow:hidden; border-radius:8px; background:linear-gradient(135deg,#1a1a2e,#16213e); border:1px solid #0f3460;">
+    <div class="d-flex align-items-center h-100 px-2">
+        <div class="flex-shrink-0 me-2">
+            <span class="badge bg-danger px-2 py-1" style="font-size:10px; animation: feedPulse 1.5s infinite;">
+                <i class="fas fa-broadcast-tower me-1"></i>LIVE
+            </span>
+        </div>
+        <div id="liveFeedScroll" class="flex-grow-1 position-relative" style="height:42px; overflow:hidden;">
+            <div id="liveFeedItems" class="d-flex flex-column" style="transition: transform 0.8s ease-in-out;">
+                <div class="text-center text-light py-2" style="font-size:13px;">
+                    <i class="fas fa-bell me-1"></i> Welcome to FrontOffice ERP Dashboard
+                </div>
+            </div>
+        </div>
+    </div>
+    <style>
+        @@keyframes feedPulse {
+            0%,100% { opacity:1; transform:scale(1); }
+            50% { opacity:0.7; transform:scale(1.05); }
+        }
+    </style>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-2 col-sm-6 mb-3">
+        <div class="card bg-primary text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-users fa-2x mb-2"></i>
+                <h4>@Model.TotalEmployees</h4>
+                <small>Employees</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-6 mb-3">
+        <div class="card bg-success text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-tasks fa-2x mb-2"></i>
+                <h4>@Model.TotalTasks</h4>
+                <small>Total Tasks</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-6 mb-3">
+        <div class="card bg-warning text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-spinner fa-2x mb-2"></i>
+                <h4>@Model.InProgressTasks</h4>
+                <small>In Progress</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-6 mb-3">
+        <div class="card bg-info text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-hourglass-half fa-2x mb-2"></i>
+                <h4>@Model.PendingTasks</h4>
+                <small>Pending</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-6 mb-3">
+        <div class="card bg-success text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-check-circle fa-2x mb-2"></i>
+                <h4>@Model.CompletedTasks</h4>
+                <small>Completed</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-2 col-sm-6 mb-3">
+        <div class="card bg-danger text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-calendar-day fa-2x mb-2"></i>
+                <h4>@Model.TodayDutyCount</h4>
+                <small>On Duty Today</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <i class="fas fa-clock me-2"></i> Today's Duty Roster
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Employee</th>
+                                <th>Shift</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.TodayRoster != null)
+                            {
+                                foreach (var item in Model.TodayRoster)
+                                {
+                                    <tr>
+                                        <td><i class="fas fa-user me-2 text-muted"></i>@item.Employee?.FullName</td>
+                                        <td><span class="badge bg-info">@item.DutyShift?.DisplayText</span></td>
+                                        <td>
+                                            @if (item.Status == "Off")
+                                            {
+                                                <span class="badge bg-secondary">OFF</span>
+                                            }
+                                            else if (item.Status == "Leave")
+                                            {
+                                                <span class="badge bg-warning text-dark">LEAVE</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">Working</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-success text-white">
+                <i class="fas fa-tasks me-2"></i> Recent Tasks
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Task</th>
+                                <th>Assigned To</th>
+                                <th>Progress</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.RecentTasks != null)
+                            {
+                                foreach (var item in Model.RecentTasks)
+                                {
+                                    <tr>
+                                        <td>@item.TaskMaster?.TaskName</td>
+                                        <td>@item.Employee?.FullName</td>
+                                        <td>
+                                            <div class="progress" style="height:20px; min-width:80px;">
+                                                <div class="progress-bar @(item.Progress==100?"bg-success":item.Progress>=50?"bg-info":"bg-warning")"
+                                                     style="width:@item.Progress%">@item.Progress%</div>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            @{
+                                                var statusClass = item.Status switch {
+                                                    "Completed" => "bg-success",
+                                                    "InProgress" => "bg-info",
+                                                    "Pending" => "bg-warning text-dark",
+                                                    "Overdue" => "bg-danger",
+                                                    _ => "bg-secondary"
+                                                };
+                                            }
+                                            <span class="badge @statusClass">@item.Status</span>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* ========== ADMIN BROADCAST CONTROL PANEL ========== *@
+@if (isAdmin)
+{
+<div class="row mt-2">
+    <div class="col-lg-8 mx-auto">
+        <div class="card shadow-sm border-danger">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-bullhorn me-2"></i>Broadcast Live Notification</span>
+                <button class="btn btn-outline-warning btn-sm" onclick="toggleBroadcastPanel()" id="btnToggleBroadcast">
+                    <i class="fas fa-chevron-down me-1"></i>Toggle
+                </button>
+            </div>
+            <div id="broadcastPanel" style="display:none;">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-bold"><i class="fas fa-comment-dots me-1"></i>Notification Message</label>
+                            <textarea id="notifMessage" class="form-control" rows="2" maxlength="1000" placeholder="Type your notification message here..."></textarea>
+                            <div class="d-flex justify-content-between mt-1">
+                                <small class="text-muted"><span id="charCount">0</span>/1000</small>
+                                <small class="text-muted">This will be visible to ALL users in real-time</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold"><i class="fas fa-flag me-1"></i>Priority</label>
+                            <select id="notifPriority" class="form-select">
+                                <option value="info">Info (Blue)</option>
+                                <option value="success">Success (Green)</option>
+                                <option value="warning">Warning (Yellow)</option>
+                                <option value="danger">Danger (Red)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold"><i class="fas fa-clock me-1"></i>Auto-expire (optional)</label>
+                            <select id="notifExpiry" class="form-select">
+                                <option value="">Never</option>
+                                <option value="5">5 Minutes</option>
+                                <option value="15">15 Minutes</option>
+                                <option value="30">30 Minutes</option>
+                                <option value="60">1 Hour</option>
+                                <option value="240">4 Hours</option>
+                                <option value="480">8 Hours</option>
+                                <option value="1440">24 Hours</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <button class="btn btn-danger w-100" onclick="broadcastNotification()" id="btnBroadcast">
+                                <i class="fas fa-broadcast-tower me-2"></i>Broadcast Now
+                            </button>
+                        </div>
+                    </div>
+                    <hr />
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge bg-secondary" id="notifCount">0</span>
+                            <small class="text-muted ms-1">active notifications</small>
+                        </div>
+                        <div>
+                            <button class="btn btn-outline-warning btn-sm me-2" onclick="clearAllNotifications()">
+                                <i class="fas fa-trash-alt me-1"></i>Clear All
+                            </button>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="refreshNotifications()">
+                                <i class="fas fa-sync-alt me-1"></i>Refresh
+                            </button>
+                        </div>
+                    </div>
+                    <div id="adminNotifList" class="mt-2" style="max-height:200px; overflow-y:auto;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+@section Scripts {
+<script>
+    // ===================== LIVE NOTIFICATION FEED =====================
+    let notifItems = [];
+    let currentFeedIndex = 0;
+    let feedScrollInterval = null;
+
+    const priorityColors = {
+        'info':    { bg: '#0d6efd', icon: 'fa-info-circle' },
+        'success': { bg: '#198754', icon: 'fa-check-circle' },
+        'warning': { bg: '#ffc107', icon: 'fa-exclamation-triangle', text: '#212529' },
+        'danger':  { bg: '#dc3545', icon: 'fa-times-circle' }
+    };
+
+    // Load initial notifications
+    async function loadNotifications() {
+        try {
+            const res = await fetch(getBaseUrl() + '/Dashboard/GetNotifications');
+            const data = await res.json();
+            if (Array.isArray(data)) {
+                notifItems = data;
+                renderFeed();
+                updateAdminList();
+            }
+        } catch (e) {
+            console.error('Failed to load notifications:', e);
+        }
+    }
+
+    // Render feed items
+    function renderFeed() {
+        const container = document.getElementById('liveFeedItems');
+        if (!container || notifItems.length === 0) return;
+
+        let html = '';
+        notifItems.forEach(function(n) {
+            const pc = priorityColors[n.priority] || priorityColors['info'];
+            const textColor = pc.text ? pc.text : '#fff';
+            html += '<div class="d-flex align-items-center py-2 px-3" data-notif-id="' + n.id + '" style="min-height:42px;">';
+            html += '<i class="fas ' + pc.icon + ' me-2" style="color:' + pc.bg + ';"></i>';
+            html += '<span class="flex-grow-1" style="color:' + textColor + '; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(n.message) + '</span>';
+            html += '<small style="color:#aaa; font-size:10px;" class="ms-2">' + n.createdAt + '</small>';
+            html += '</div>';
+        });
+        container.innerHTML = html;
+
+        // Start scroll if not running
+        if (notifItems.length > 1) {
+            startFeedScroll();
+        }
+    }
+
+    // Auto-scroll feed from bottom to top (like news ticker, vertical)
+    function startFeedScroll() {
+        if (feedScrollInterval) clearInterval(feedScrollInterval);
+        const container = document.getElementById('liveFeedItems');
+        const scrollBox = document.getElementById('liveFeedScroll');
+        if (!container || !scrollBox) return;
+
+        let currentItem = 0;
+        const itemHeight = 42;
+
+        feedScrollInterval = setInterval(function() {
+            if (notifItems.length <= 1) return;
+            currentItem = (currentItem + 1) % notifItems.length;
+            container.style.transition = 'transform 0.8s ease-in-out';
+            container.style.transform = 'translateY(-' + (currentItem * itemHeight) + 'px)';
+        }, 4000);
+    }
+
+    // Add new notification to top of feed
+    function addNotificationToFeed(notif) {
+        notifItems.unshift(notif);
+        if (notifItems.length > 50) notifItems.pop();
+        renderFeed();
+        updateAdminList();
+
+        // Flash effect
+        const container = document.getElementById('liveFeedContainer');
+        if (container) {
+            container.style.boxShadow = '0 0 15px rgba(255,255,255,0.5)';
+            setTimeout(function() {
+                container.style.boxShadow = 'none';
+            }, 1500);
+        }
+    }
+
+    // Remove notification from feed
+    function removeNotificationFromFeed(id) {
+        notifItems = notifItems.filter(function(n) { return n.id !== id; });
+        renderFeed();
+        updateAdminList();
+    }
+
+    // Broadcast notification
+    async function broadcastNotification() {
+        const message = document.getElementById('notifMessage').value.trim();
+        if (!message) {
+            alert('Please enter a notification message.');
+            return;
+        }
+
+        const priority = document.getElementById('notifPriority').value;
+        const expiryVal = document.getElementById('notifExpiry').value;
+        const expiryMinutes = expiryVal ? parseInt(expiryVal) : null;
+
+        const btn = document.getElementById('btnBroadcast');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Broadcasting...';
+
+        try {
+            const res = await fetch(getBaseUrl() + '/Dashboard/BroadcastNotification', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: message, priority: priority, expiryMinutes: expiryMinutes })
+            });
+            const result = await res.json();
+
+            if (result.success) {
+                document.getElementById('notifMessage').value = '';
+                document.getElementById('charCount').textContent = '0';
+
+                // Add locally + broadcast via SignalR
+                addNotificationToFeed(result.notification);
+                if (typeof chatConnection !== 'undefined' && chatConnection && chatConnection.state === 'Connected') {
+                    chatConnection.invoke('BroadcastNotification', message, priority, result.notification.postedBy)
+                        .catch(function(err) { console.error('SignalR broadcast error:', err); });
+                }
+            } else {
+                alert(result.message || 'Failed to broadcast.');
+            }
+        } catch (e) {
+            alert('Network error: ' + e.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-broadcast-tower me-2"></i>Broadcast Now';
+        }
+    }
+
+    // Delete single notification
+    async function deleteNotification(id) {
+        try {
+            const res = await fetch(getBaseUrl() + '/Dashboard/DeleteNotification', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'id=' + id
+            });
+            const result = await res.json();
+            if (result.success) {
+                removeNotificationFromFeed(id);
+                if (typeof chatConnection !== 'undefined' && chatConnection && chatConnection.state === 'Connected') {
+                    chatConnection.invoke('RemoveNotification', id).catch(function() {});
+                }
+            }
+        } catch (e) {
+            console.error('Delete error:', e);
+        }
+    }
+
+    // Clear all notifications
+    async function clearAllNotifications() {
+        if (!confirm('Clear all active notifications?')) return;
+        try {
+            const res = await fetch(getBaseUrl() + '/Dashboard/ClearAllNotifications', { method: 'POST' });
+            const result = await res.json();
+            if (result.success) {
+                notifItems = [];
+                renderFeed();
+                updateAdminList();
+            }
+        } catch (e) {
+            console.error('Clear error:', e);
+        }
+    }
+
+    // Refresh admin list
+    function refreshNotifications() {
+        loadNotifications();
+    }
+
+    // Update admin notification list
+    function updateAdminList() {
+        const listEl = document.getElementById('adminNotifList');
+        const countEl = document.getElementById('notifCount');
+        if (!listEl) return;
+        if (countEl) countEl.textContent = notifItems.length;
+
+        if (notifItems.length === 0) {
+            listEl.innerHTML = '<div class="text-center text-muted py-3"><i class="fas fa-bell-slash me-1"></i>No active notifications</div>';
+            return;
+        }
+
+        let html = '';
+        notifItems.forEach(function(n) {
+            const pc = priorityColors[n.priority] || priorityColors['info'];
+            html += '<div class="d-flex align-items-center p-2 border-bottom" style="font-size:13px;">';
+            html += '<i class="fas ' + pc.icon + ' me-2" style="color:' + pc.bg + ';"></i>';
+            html += '<span class="flex-grow-1">' + escapeHtml(n.message) + '</span>';
+            html += '<small class="text-muted me-2">' + n.createdAt + '</small>';
+            html += '<button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteNotification(' + n.id + ')" title="Remove"><i class="fas fa-times"></i></button>';
+            html += '</div>';
+        });
+        listEl.innerHTML = html;
+    }
+
+    // Toggle broadcast panel
+    function toggleBroadcastPanel() {
+        const panel = document.getElementById('broadcastPanel');
+        if (panel.style.display === 'none') {
+            panel.style.display = 'block';
+        } else {
+            panel.style.display = 'none';
+        }
+    }
+
+    // Character counter
+    document.getElementById('notifMessage')?.addEventListener('input', function() {
+        document.getElementById('charCount').textContent = this.value.length;
+    });
+
+    // Helper: escape HTML
+    function escapeHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    // ===================== SIGNALR: Live Notification Listener =====================
+    // Listen for notifications pushed by other admins via SignalR
+    // (connection is established in _Layout.cshtml site.js for chat)
+    function setupNotificationListener() {
+        if (typeof chatConnection !== 'undefined' && chatConnection) {
+            chatConnection.on('ReceiveLiveNotification', function(notif) {
+                // Only add if not already in list (avoid duplicate from self-broadcast)
+                if (!notifItems.find(function(n) { return n.id === notif.id; })) {
+                    addNotificationToFeed(notif);
+                }
+            });
+            chatConnection.on('RemoveLiveNotification', function(notifId) {
+                removeNotificationFromFeed(notifId);
+            });
+        } else {
+            // Connection not ready yet, retry
+            setTimeout(setupNotificationListener, 1000);
+        }
+    }
+
+    // ===================== INIT =====================
+    document.addEventListener('DOMContentLoaded', function() {
+        loadNotifications();
+        // Delay SignalR listener setup to ensure connection is ready
+        setTimeout(setupNotificationListener, 2000);
+    });
+</script>
+}

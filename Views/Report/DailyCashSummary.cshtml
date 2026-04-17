@@ -1,0 +1,99 @@
+@{
+    ViewData["Title"] = ViewBag.ReportTitle ?? "Daily Cash Summary Report";
+}
+
+<style>
+    @@media print {
+        .no-print { display: none !important; }
+        body { font-size: 11px; }
+        .table { font-size: 10px; }
+    }
+</style>
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <div><a href="/Report/Index" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Reports</a></div>
+        <div><button onclick="window.print()" class="btn btn-primary btn-sm no-print"><i class="fas fa-print me-1"></i> Print</button></div>
+    </div>
+
+    <div class="text-center mb-4">
+        <h4 class="fw-bold text-primary">@ViewBag.ReportTitle</h4>
+        <p class="text-muted mb-1">
+            <strong>Date Range:</strong> @Convert.ToDateTime(ViewBag.StartDate).ToString("dd-MMM-yyyy")
+            <span class="mx-2">to</span> @Convert.ToDateTime(ViewBag.EndDate).ToString("dd-MMM-yyyy")
+        </p>
+        <p class="text-muted"><strong>Total Days:</strong> @ViewBag.DaysCount</p>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm table-striped">
+            <thead class="table-dark">
+                <tr class="text-center text-nowrap">
+                    <th rowspan="2">#</th><th rowspan="2">Date</th>
+                    <th colspan="2" class="text-center border-bottom">Net Collections</th>
+                    <th rowspan="2">Total Cash</th>
+                    <th colspan="2" class="text-center border-bottom">OP Adjustments</th>
+                    <th colspan="2" class="text-center border-bottom">IP Adjustments</th>
+                    <th rowspan="2">TPA</th><th rowspan="2">Net Amount</th>
+                    <th colspan="5" class="text-center border-bottom">Payment Mode</th>
+                    <th colspan="2" class="text-center border-bottom">Transfers</th>
+                    <th rowspan="2">Short Amt</th>
+                </tr>
+                <tr class="text-center text-nowrap">
+                    <th>NET OPD</th><th>NET IPD</th><th>OP Discount</th><th>OP Refund</th>
+                    <th>IP Discount</th><th>IP Refund</th><th>Card</th><th>Cheque</th>
+                    <th>Online</th><th>IMPS Refund</th><th>Transfer A/C</th><th>Transfer HO</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int sno = 1; }
+                @foreach (var item in ViewBag.Summary)
+                {
+                    <tr class="text-end text-nowrap">
+                        <td class="text-center">@sno</td>
+                        <td class="text-start">@Convert.ToDateTime(item.Date).ToString("dd-MMM-yyyy")</td>
+                        <td>@item.NetOPD.ToString("#,##0.00")</td>
+                        <td>@item.NetIPD.ToString("#,##0.00")</td>
+                        <td>@item.TotalCash.ToString("#,##0.00")</td>
+                        <td>@item.OPDiscount.ToString("#,##0.00")</td>
+                        <td>@item.OPRefund.ToString("#,##0.00")</td>
+                        <td>@item.IPDiscount.ToString("#,##0.00")</td>
+                        <td>@item.IPRefund.ToString("#,##0.00")</td>
+                        <td>@item.TPA.ToString("#,##0.00")</td>
+                        <td class="fw-bold">@item.NetAmount.ToString("#,##0.00")</td>
+                        <td>@item.Card.ToString("#,##0.00")</td>
+                        <td>@item.Cheque.ToString("#,##0.00")</td>
+                        <td>@item.Online.ToString("#,##0.00")</td>
+                        <td>@item.IMPSRefund.ToString("#,##0.00")</td>
+                        <td>@item.TransferAC.ToString("#,##0.00")</td>
+                        <td>@item.TransferHO.ToString("#,##0.00")</td>
+                        <td class="@(item.ShortAmount < 0 ? "text-danger" : "")">@item.ShortAmount.ToString("#,##0.00")</td>
+                    </tr>
+                    sno++;
+                }
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold bg-light text-end text-nowrap">
+                    <td colspan="2" class="text-center">Grand Total (@ViewBag.DaysCount Days)</td>
+                    <td>@ViewBag.Grand.NetOPD.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.NetIPD.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalCash.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.OPDiscount.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.OPRefund.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.IPDiscount.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.IPRefund.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TPA.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.NetAmount.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.Card.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.Cheque.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.Online.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.IMPSRefund.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TransferAC.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TransferHO.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.ShortAmount.ToString("#,##0.00")</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <div class="text-center text-muted mt-3"><small>Report generated on @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</small></div>
+</div>

@@ -1,0 +1,442 @@
+@model CashReport
+@{
+    Layout = null;
+}
+
+@{
+    var opdCash = Model.OpCash - Model.OpDiscount - Model.OpRefund - Model.OpOutstand + Model.OpOutstandRec;
+    var ipdCash = Model.IpCash - Model.IpDiscount - Model.IpRefund - Model.IpOutstand + Model.IpOutstandRec;
+    var netAmt = opdCash + ipdCash + Model.TpaAmount;
+    var netCash = netAmt - Model.ByCardPaytm - Model.NeftImpsRtgs - Model.Cheque - Model.ImpsRefund - Model.TransferToAccount - Model.TransferToHO - Model.TpaAmount;
+    var totalAdvance = Model.AdvanceAmount1 + Model.AdvanceAmount2;
+    var balAmt = netCash - Model.ShortAmount + totalAdvance;
+    var impsTotal = Model.OpPaytm + Model.IpPaytm;
+
+    var companies = Model.CompanyOutstandings?.ToList() ?? new List<CashReportCompanyOutstanding>();
+    var defaultCos = new[] { "STAR HEALTH", "MEDI ASSIST", "PARAMOUNT HEALTH INS.", "HERITAGE HEALTH", "RGHS", "GENINS INDIA", "VIDAL HEALTH", "ICICI LOMBARD", "FAMILY HEALTH", "HZL", "ATDC-UDAIPUR" };
+    if (!companies.Any()) { companies = defaultCos.Select(n => new CashReportCompanyOutstanding { CompanyName = n }).ToList(); }
+    var cc = companies.Count;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Daily Cash MIS - @Model.ReportDate.ToString("dd-MM-yyyy")</title>
+    <style>
+        @@page {
+            size: A4 landscape;
+            margin: 5mm 8mm;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 9pt;
+            color: #000;
+            line-height: 1.15;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        /* ===== HEADER ===== */
+        .header { text-align: center; margin-bottom: 4px; }
+        .hospital-name { font-size: 14pt; font-weight: bold; letter-spacing: 1px; }
+        .report-date {
+            font-size: 11pt; font-weight: bold; margin-top: 1px;
+            padding-bottom: 2px; border-bottom: 2px solid #000; display: inline-block;
+        }
+
+        /* ===== MAIN TABLE ===== */
+        .main-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        .main-table th,
+        .main-table td {
+            border: 1px solid #000;
+            padding: 2px 4px;
+            vertical-align: middle;
+            font-size: 8.5pt;
+        }
+
+        /* ===== 11 COLUMN WIDTHS via colgroup ===== */
+        .main-table col.c1  { width: 28px;  } /* #                  */
+        .main-table col.c2  { width: 28px;  } /* S.No               */
+        .main-table col.c3  { width: 15.5%;  } /* COMPANY NAME       */
+        .main-table col.c4  { width: 8%;     } /* OP O/S OPD         */
+        .main-table col.c5  { width: 8%;     } /* IP O/S IPD         */
+        .main-table col.c6  { width: 8%;     } /* IP O/S DIS.        */
+        .main-table col.c7  { width: 8%;     } /* IP O/S REC.        */
+        .main-table col.c8 { width: 8%;     } /* OP O/S REC.        */
+       
+        /* ===== CELL ALIGNMENTS ===== */
+        .al-c  { text-align: center; }
+        .al-l  { text-align: left; padding-left: 5px; }
+        .al-r  { text-align: right; padding-right: 4px; }
+        .al-r-mono {
+            text-align: right; padding-right: 4px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ===== HEADER STYLES ===== */
+        .th-left  { background-color: #4472C4; color: #fff; font-weight: bold; font-size: 8pt; text-align: center; }
+        .th-right { background-color: #4472C4; color: #fff; font-weight: bold; font-size: 7.5pt; text-align: center; }
+
+        /* ===== ROW BACKGROUNDS ===== */
+        .r-collect  { background-color: #D9E2F3; font-weight: bold; }
+        .r-data     { background-color: #fff; }
+        .r-alt      { background-color: #F2F2F2; }
+        .r-formula  { background-color: #B4C6E7; font-weight: bold; }
+        .r-net      { background-color: #FFE699; font-weight: bold; font-size: 9.5pt; }
+        .r-netcash  { background-color: #FFD966; font-weight: bold; font-size: 9.5pt; }
+        .r-short    { background-color: #F4B084; font-weight: bold; }
+        .r-balance  { background-color: #A9D08E; font-weight: bold; font-size: 9.5pt; }
+        .r-spacer td { border: none !important; height: 6px; background: #fff !important; }
+
+        /* ===== COMPANY SECTION ===== */
+        .co-banner {
+            background-color: #4472C4; color: #fff; font-weight: bold;
+            font-size: 9pt; text-align: center; letter-spacing: 0.5px;
+        }
+        .co-sub {
+            background-color: #D6E4F0; font-weight: bold; font-size: 7pt;
+            text-align: center; color: #333;
+        }
+
+        /* ===== PAYMENT MODE ===== */
+        .pm-label {
+            background-color: #D9E2F3; font-weight: bold; font-size: 8pt;
+            text-align: center; vertical-align: middle;
+        }
+        .pm-data {
+            font-weight: bold; text-align: left; padding-left: 4px; font-size: 8pt;
+        }
+        .pm-total {
+            font-weight: bold; text-align: left; padding-left: 4px; font-size: 8pt;
+            background-color: #D6E4F0;
+        }
+
+        /* ===== FOOTER ===== */
+        .footer { display: flex; justify-content: space-between; margin-top: 10px; padding: 0 10px; }
+                /* ===== PRINT BUTTON ===== */
+        .no-print { margin-bottom: 8px; text-align: center; }
+        .no-print button {
+            padding: 8px 36px; font-size: 13pt; background: #4472C4; color: #fff;
+            border: none; border-radius: 6px; cursor: pointer; font-weight: bold;
+        }
+        .no-print button:hover { background: #2F5496; }
+
+        /* ===== PRINT MEDIA ===== */
+        @@media print {
+            .no-print { display: none !important; }
+            body { margin: 0; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Print Button -->
+    <div class="no-print">
+        <button onclick="window.print()">Print Report</button>
+    </div>
+
+    <!-- Report Header -->
+    <div class="header">
+        <div class="hospital-name">DAILY CASH MIS REPORT</div>
+        <div class="report-date">Date: @Model.ReportDate.ToString("dd-MM-yyyy")</div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- MAIN TABLE : 11 Columns (c1..c11)                           -->
+    <!-- Every row MUST account for exactly 11 column positions.      -->
+    <!-- ============================================================ -->
+    <table class="main-table">
+        <colgroup>
+            <col class="c1" />
+            <col class="c2" />
+            <col class="c3" />
+            <col class="c4" />
+            <col class="c5" />
+            <col class="c6" />
+            <col class="c7" />
+            <col class="c8" />
+             </colgroup>
+
+        <!-- ═══════ R1: OPD COLLECTION + COMPANY BANNER ═══════ -->
+        <!-- 3 left + cs7 banner + c11 = 11 ✓ -->
+        <tr>
+            <td colspan="3" class="r-collect al-l">OPD COLLECTION &nbsp;&nbsp; @Model.OpCash.ToString("N0")</td>
+            <td colspan="7" class="co-banner">COMPANY WISE OUTSTANDING</td>
+             </tr>
+
+        <!-- ═══════ R2: COLUMN HEADERS ═══════ -->
+        <!-- 11 cells ✓ -->
+        <tr>
+            <th class="th-left">#</th>
+            <th class="th-right">S.No</th>
+            <th class="th-right" style="text-align:left;">COMPANY NAME</th>
+            <th class="th-right">OP O/S<br />OPD</th>
+            <th class="th-right">IP O/S<br />IPD</th>
+            <th class="th-right">IP O/S<br />DIS.</th>
+            <th class="th-right">IP O/S<br />REC.</th>
+            <th class="th-right">OP O/S<br />REC.</th>
+            
+        </tr>
+
+        <!-- ═══════ R3: SUB-HEADERS (abbreviated) ═══════ -->
+        <!-- cs3 + c4 + c5 + c6..c10 + c11 = 1+2+5+1 = 9 elements → 11 cols ✓ -->
+        <tr>
+            <td colspan="3"></td>
+            <td></td>
+            <td></td>
+            <td class="co-sub">OP O/S</td>
+            <td class="co-sub">IP O/S</td>
+            <td class="co-sub">IP O/S DIS.</td>
+            <td class="co-sub">IP O/S REC.</td>
+            <td class="co-sub">OP O/S REC.</td>
+            <td></td>
+        </tr>
+
+        <!-- ═══════ R4: OP DISCOUNT ═══════ -->
+        <!-- 11 cells ✓ -->
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">OP DISCOUNT</td>
+            <td class="al-r-mono">@Model.OpDiscount.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ R5: OP REFUND ═══════ -->
+        <!-- 11 cells ✓ -->
+        <tr class="r-alt">
+            <td class="al-c"></td>
+            <td class="al-l">OP REFUND</td>
+            <td class="al-r-mono">@Model.OpRefund.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ R6..R(6+cc-1): COMPANIES with OPD CASH rowspan ═══════ -->
+        @for (int i = 0; i < cc; i++)
+        {
+            var co = companies[i];
+            var rowCls = i % 2 == 0 ? "r-data" : "r-alt";
+            <tr class="@rowCls">
+                @if (i == 0)
+                {
+                    <td rowspan="@cc" class="r-formula al-c"></td>
+                    <td rowspan="@cc" class="r-formula al-l">OPD CASH</td>
+                    <td rowspan="@cc" class="r-formula al-r-mono">@opdCash.ToString("N0")</td>
+                }
+                <td class="al-c">@(i + 1)</td>
+                <td class="al-l" style="font-size:8pt;">@co.CompanyName</td>
+                <td class="al-r-mono">@(co.OpOsOpd != 0 ? co.OpOsOpd.ToString("N0") : "")</td>
+                <td class="al-r-mono">@(co.IpOsIpd != 0 ? co.IpOsIpd.ToString("N0") : "")</td>
+                <td class="al-r-mono">@(co.IpOsDis != 0 ? co.IpOsDis.ToString("N0") : "")</td>
+                <td class="al-r-mono">@(co.IpOsRec != 0 ? co.IpOsRec.ToString("N0") : "")</td>
+                <td class="al-r-mono">@(co.OpOsRec != 0 ? co.OpOsRec.ToString("N0") : "")</td>
+                <td></td>
+            </tr>
+        }
+        <!-- i=0: 3 rs + 8 explicit = 11 ✓ | i>0: 8 explicit + 3 rs = 11 ✓ -->
+
+        <!-- ═══════ IP COLLECTION ═══════ -->
+        <!-- 11 cells ✓ -->
+        <tr class="r-collect">
+            <td class="al-c"></td>
+            <td class="al-l">IP COLLECTION</td>
+            <td class="al-r-mono">@Model.IpCash.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ IP DISCOUNT ═══════ -->
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">IP DISCOUNT</td>
+            <td class="al-r-mono">@Model.IpDiscount.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ IP REFUND ═══════ -->
+        <tr class="r-alt">
+            <td class="al-c"></td>
+            <td class="al-l">IP REFUND</td>
+            <td class="al-r-mono">@Model.IpRefund.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ IP OUTSTAND ═══════ -->
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">IP OUTSTAND</td>
+            <td class="al-r-mono" style="color:red;">@Model.IpOutstand.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ IP OUTSTAND DIS. ═══════ -->
+        <tr class="r-alt">
+            <td class="al-c"></td>
+            <td class="al-l">IP OUTSTAND DIS.</td>
+            <td class="al-r-mono">@Model.IpOutstandDis.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ IP OUTSTAND REC. ═══════ -->
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">IP OUTSTAND REC.</td>
+            <td class="al-r-mono">@Model.IpOutstandRec.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ IPD CASH ═══════ -->
+        <tr class="r-formula">
+            <td class="al-c"></td>
+            <td class="al-l">IPD CASH</td>
+            <td class="al-r-mono">@ipdCash.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ TPA AMOUNT ═══════ -->
+        <tr class="r-formula">
+            <td class="al-c"></td>
+            <td class="al-l">TPA AMOUNT</td>
+            <td class="al-r-mono">@Model.TpaAmount.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ NET AMOUNT ═══════ -->
+        <tr class="r-net">
+            <td class="al-c"></td>
+            <td class="al-l">NET AMOUNT</td>
+            <td class="al-r-mono">@netAmt.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ DEDUCTIONS + PAYMENT MODE (4 rows) ═══════ -->
+        <!-- Row 1: 3 left + cs2 rs4 PAYMENT MODE + c6+c7+c8+c9+c10+c11 = 11 ✓ -->
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">BY CARD / PAYTM</td>
+            <td class="al-r-mono">@Model.ByCardPaytm.ToString("N0")</td>
+            <td colspan="2" rowspan="4" class="pm-label">PAYMENT<br />MODE</td>
+            <td class="pm-data">IMPS</td>
+            <td class="al-r-mono" style="font-size:8pt;">@Model.ImpsAmount.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td>
+        </tr>
+        <!-- Row 2: 3 left + rs4 + c6+c7+c8+c9+c10+c11 = 11 ✓ -->
+        <tr class="r-alt">
+            <td class="al-c"></td>
+            <td class="al-l">NEFT / IMPS / RTGS</td>
+            <td class="al-r-mono">@Model.NeftImpsRtgs.ToString("N0")</td>
+            <td class="pm-data">OP PAYTM</td>
+            <td class="al-r-mono" style="font-size:8pt;">@Model.OpPaytm.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td>
+        </tr>
+        <!-- Row 3: 3 left + rs4 + c6+c7+c8+c9+c10+c11 = 11 ✓ -->
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">CHEQUE</td>
+            <td class="al-r-mono">@Model.Cheque.ToString("N0")</td>
+            <td class="pm-data">IP PAYTM</td>
+            <td class="al-r-mono" style="font-size:8pt;">@Model.IpPaytm.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td>
+        </tr>
+        <!-- Row 4: 3 left + rs4 + c6+c7+c8+c9+c10+c11 = 11 ✓ -->
+        <tr class="r-alt">
+            <td class="al-c"></td>
+            <td class="al-l">IMPS REFUND</td>
+            <td class="al-r-mono">@Model.ImpsRefund.ToString("N0")</td>
+            <td class="pm-total">TOTAL</td>
+            <td class="r-formula al-r-mono" style="font-size:8pt;">@impsTotal.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ REMAINING DEDUCTIONS ═══════ -->
+        <!-- 11 cells ✓ each -->
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">TPA FUND</td>
+            <td class="al-r-mono">@Model.TpaAmount.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+        <tr class="r-alt">
+            <td class="al-c"></td>
+            <td class="al-l">TRANSFER TO A/C</td>
+            <td class="al-r-mono">@Model.TransferToAccount.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+        <tr class="r-data">
+            <td class="al-c"></td>
+            <td class="al-l">TRANSFER TO HO</td>
+            <td class="al-r-mono">@Model.TransferToHO.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ NET CASH AMOUNT ═══════ -->
+        <tr class="r-netcash">
+            <td class="al-c"></td>
+            <td class="al-l">NET CASH AMOUNT</td>
+            <td class="al-r-mono">@netCash.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ SPACER ═══════ -->
+        <tr class="r-spacer"><td colspan="11"></td></tr>
+
+        <!-- ═══════ SHORT AMOUNT ═══════ -->
+        <tr class="r-short">
+            <td class="al-c"></td>
+            <td class="al-l">
+                SHORT AMOUNT
+                @if (Model.ShortAmountUser != null)
+                {
+                    <text>(@Model.ShortAmountUser)</text>
+                }
+            </td>
+            <td class="al-r-mono">@Model.ShortAmount.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+        <!-- ═══════ ADVANCE AMOUNT 1 (conditional) ═══════ -->
+        @if (Model.AdvanceAmount1 > 0 || Model.AdvanceDate1.HasValue)
+        {
+            <tr class="r-data">
+                <td class="al-c" style="font-size:7.5pt;">@Model.AdvanceDate1?.ToString("dd-MMM")</td>
+                <td class="al-l" style="font-weight:bold;">ADVANCE AMOUNT</td>
+                <td class="al-r-mono" style="font-weight:bold;">@Model.AdvanceAmount1.ToString("N0")</td>
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+            </tr>
+        }
+
+        <!-- ═══════ ADVANCE AMOUNT 2 (conditional) ═══════ -->
+        @if (Model.AdvanceAmount2 > 0 || Model.AdvanceDate2.HasValue)
+        {
+            <tr class="r-alt">
+                <td class="al-c" style="font-size:7.5pt;">@Model.AdvanceDate2?.ToString("dd-MMM")</td>
+                <td class="al-l" style="font-weight:bold;">ADVANCE AMOUNT</td>
+                <td class="al-r-mono" style="font-weight:bold;">@Model.AdvanceAmount2.ToString("N0")</td>
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+            </tr>
+        }
+
+        <!-- ═══════ BALANCE AMOUNT ═══════ -->
+        <tr class="r-balance">
+            <td class="al-c"></td>
+            <td class="al-l">BALANCE AMOUNT</td>
+            <td class="al-r-mono">@balAmt.ToString("N0")</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        </tr>
+
+    </table>
+
+    <!-- ===== SIGNATURE FOOTER ===== -->
+    <div class="footer">
+        <div class="sign-box"><div class="sign-line">Cashier</div></div>
+        <div class="sign-box"><div class="sign-line">Accounts Dept.</div></div>
+        <div class="sign-box"><div class="sign-line">Authorized Signatory</div></div>
+    </div>
+
+</body>
+</html>

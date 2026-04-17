@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>@ViewData["Title"] - FrontOffice ERP</title>
+    <meta name="user-id" content="@(Context.Session.GetInt32("UserId") ?? 0)" />
+
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#0d47a1" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FOERP" />
+    <meta name="application-name" content="FrontOffice ERP" />
+    <meta name="description" content="FrontOffice ERP - Hospital Management System" />
+    <meta name="msapplication-TileColor" content="#0d47a1" />
+
+    <!-- PWA Icons & Manifest -->
+    <link rel="manifest" href="~/manifest.json" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/icons/apple-touch-icon.png" asp-append-version="true" />
+    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192x192.png" asp-append-version="true" />
+    <link rel="icon" type="image/png" sizes="512x512" href="~/icons/icon-512x512.png" asp-append-version="true" />
+
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pwa.css" asp-append-version="true" />
+</head>
+<body>
+    @{
+        var userId = Context.Session.GetInt32("UserId");
+        var username = Context.Session.GetString("Username");
+        var isAdmin = (Context.Session.GetInt32("IsAdmin") ?? 0) == 1;
+        var employeeName = Context.Session.GetString("EmployeeName");
+        var accessibleModulesStr = Context.Session.GetString("AccessibleModules") ?? "";
+        var accessibleModules = string.IsNullOrEmpty(accessibleModulesStr)
+            ? System.Array.Empty<string>()
+            : accessibleModulesStr.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        bool CanSee(string mod) => isAdmin || ((System.Collections.Generic.IEnumerable<string>)accessibleModules).Contains(mod);
+
+        // If user has no IsAdmin in session, session is stale (pre-update) — force logout
+        if (!Context.Session.Keys.Contains("IsAdmin") && userId.HasValue)
+        {
+            Context.Response.Redirect(Url.Action("Logout", "Account"));
+            return;
+        }
+    }
+
+    <!-- PWA Install Prompt Banner -->
+    <div id="pwa-install-banner" class="pwa-install-banner" style="display:none;">
+        <div class="pwa-install-content">
+            <div class="pwa-install-icon">
+                <img src="~/icons/icon-192x192.png" alt="FOERP" />
+            </div>
+            <div class="pwa-install-text">
+                <strong>Install FrontOffice ERP</strong>
+                <span>Install this app on your device for quick access</span>
+            </div>
+            <div class="pwa-install-actions">
+                <button class="btn btn-primary btn-sm" id="pwa-install-btn" onclick="installPWA()">
+                    Install
+                </button>
+                <button class="btn btn-sm text-white" onclick="dismissInstallBanner()" style="opacity:0.7;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex" id="wrapper">
+        <!-- Sidebar (Desktop) / Overlay (Mobile) -->
+        <div class="bg-dark border-end" id="sidebar-wrapper">
+            <div class="sidebar-heading bg-primary text-white p-3 d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-building me-2"></i> FrontOffice ERP</span>
+                <button class="btn btn-sm text-white d-lg-none" onclick="toggleSidebar()" style="font-size:18px;">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="list-group list-group-flush">
+                <a href="@Url.Action("Index","Dashboard")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                    <i class="fas fa-tachometer-alt me-2"></i> Dashboard
+                </a>
+
+                @if (isAdmin)
+                {
+                    <div class="sidebar-heading text-secondary small p-2 ps-3 mt-2">ADMIN PANEL</div>
+                    <a href="@Url.Action("Users","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-users me-2"></i> Users
+                    </a>
+                    <a href="@Url.Action("Employees","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-id-badge me-2"></i> Employees
+                    </a>
+                    <a href="@Url.Action("Shifts","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-clock me-2"></i> Duty Shifts
+                    </a>
+                    <a href="@Url.Action("TaskMasters","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-tasks me-2"></i> Task Master
+                    </a>
+                    <a href="@Url.Action("UserAccess","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-key me-2"></i> User Access
+                    </a>
+                }
+
+                <div class="sidebar-heading text-secondary small p-2 ps-3 mt-2">MODULES</div>
+                @if (CanSee("DutyRoster"))
+                {
+                    <a href="@Url.Action("Index","DutyRoster")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-calendar-alt me-2"></i> Duty Roster
+                    </a>
+                }
+                @if (CanSee("Task"))
+                {
+                    <a href="@Url.Action("Index","Task")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-clipboard-check me-2"></i> To-Do Tasks
+                    </a>
+                }
+                @if (CanSee("PdfEditor"))
+                {
+                    <a href="@Url.Action("Index","PdfEditor")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-file-pdf me-2"></i> PDF Editor
+                    </a>
+                }
+                @if (CanSee("ExcelCompare"))
+                {
+                    <a href="@Url.Action("Index","ExcelCompare")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-file-excel me-2"></i> Excel Compare
+                    </a>
+                }
+                @if (CanSee("Chat"))
+                {
+                    <a href="@Url.Action("Chat","Chat")" class="list-group-item list-group-item-action bg-dark text-white border-end-0" style="position:relative;">
+                        <i class="fas fa-comments me-2"></i> Live Chat
+                        <span class="nav-chat-unread-badge" id="chat-unread-badge" style="display:none;"><span id="chat-unread-badge-count">0</span></span>
+                    </a>
+                }
+
+                @if (CanSee("CashCenter") || CanSee("CashReport") || CanSee("CompanyMaster") || CanSee("MIS"))
+                {
+                    <div class="sidebar-heading text-secondary small p-2 ps-3 mt-2">FINANCE</div>
+                }
+                @if (CanSee("CashCenter"))
+                {
+                    <a href="@Url.Action("Index","CashCenter")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-coins me-2"></i> Cash Center
+                    </a>
+                }
+                @if (CanSee("CashReport"))
+                {
+                    <a href="@Url.Action("Index","CashReport")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-cash-register me-2"></i> Cash Counter
+                    </a>
+                }
+                @if (CanSee("CompanyMaster"))
+                {
+                    <a href="@Url.Action("Index","CompanyMaster")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-building me-2"></i> Company Master
+                    </a>
+                }
+                @if (CanSee("MIS"))
+                {
+                    <a href="@Url.Action("Index","MIS")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-chart-pie me-2"></i> MIS Dashboard
+                    </a>
+                    <a href="@Url.Action("CombinedReport","MIS")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
+                        <i class="fas fa-chart-bar me-2"></i> Combined Report
+                    </a>
+                }
+            </div>
+        </div>
+
+        <!-- Sidebar Overlay (Mobile) -->
+        <div class="sidebar-overlay d-lg-none" id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+        <!-- Page Content -->
+        <div id="page-content-wrapper" class="flex-grow-1 d-flex flex-column">
+            <!-- Top Navigation -->
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3 px-lg-4">
+                <div class="d-flex align-items-center w-100">
+                    <button class="btn btn-light border me-2 me-lg-3" id="menu-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <span class="navbar-brand mb-0 h1 text-primary" style="font-size:1.1rem;">
+                        <i class="fas fa-building me-1 d-none d-sm-inline"></i> @ViewData["Title"]
+                    </span>
+                    <div class="ms-auto d-flex align-items-center gap-2">
+                        <span class="text-muted d-none d-md-inline"><i class="fas fa-user-circle me-1"></i> @employeeName</span>
+                        @if (isAdmin)
+                        {
+                            <span class="badge bg-danger d-none d-md-inline">ADMIN</span>
+                        }
+                        <a href="@Url.Action("Logout","Account")" class="btn btn-outline-danger btn-sm">
+                            <i class="fas fa-sign-out-alt me-1"></i><span class="d-none d-sm-inline">Logout</span>
+                        </a>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Main Content -->
+            <div class="container-fluid p-3 p-lg-4 flex-grow-1 pb-5 pb-lg-0">
+                @RenderBody()
+            </div>
+
+            <!-- Footer (hidden on mobile, bottom nav replaces it) -->
+            <footer class="bg-dark text-white text-center py-2 mt-auto d-none d-lg-block">
+                <small class="text-light">&copy; @DateTime.Now.Year FrontOffice ERP &nbsp;|&nbsp; Developed by <strong class="text-primary">Chetan</strong></small>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-bottom-nav d-lg-none" id="mobile-bottom-nav">
+        <a href="@Url.Action("Index","Dashboard")" class="mobile-nav-item" data-page="dashboard">
+            <i class="fas fa-tachometer-alt"></i>
+            <span>Home</span>
+        </a>
+        @if (CanSee("DutyRoster"))
+        {
+            <a href="@Url.Action("Index","DutyRoster")" class="mobile-nav-item" data-page="dutyroster">
+                <i class="fas fa-calendar-alt"></i>
+                <span>Roster</span>
+            </a>
+        }
+        @if (CanSee("CashReport"))
+        {
+            <a href="@Url.Action("Index","CashReport")" class="mobile-nav-item" data-page="cashreport">
+                <i class="fas fa-cash-register"></i>
+                <span>Cash</span>
+            </a>
+        }
+        @if (CanSee("Chat"))
+        {
+            <a href="@Url.Action("Chat","Chat")" class="mobile-nav-item" data-page="chat" style="position:relative;">
+                <i class="fas fa-comments"></i>
+                <span>Chat</span>
+                <span class="mobile-chat-badge" id="mobile-chat-badge" style="display:none;">0</span>
+            </a>
+        }
+        <a href="javascript:void(0)" class="mobile-nav-item" onclick="toggleSidebar()" data-page="more">
+            <i class="fas fa-ellipsis-h"></i>
+            <span>More</span>
+        </a>
+    </nav>
+
+    <!-- Toast Notification Container -->
+    <div id="chat-toast-container" style="position:fixed; top:80px; right:10px; left:10px; z-index:99999; display:flex; flex-direction:column; gap:10px; pointer-events:none; max-width:380px; margin-left:auto;">
+    </div>
+
+    <!-- Chat Widget (hidden on mobile, chat page used instead) -->
+    <div id="chatWidget" class="d-none d-lg-block" style="position:fixed; bottom:20px; right:20px; z-index:9999;">
+        <!-- Toggle Button -->
+        <button class="btn btn-primary btn-lg rounded-circle shadow" onclick="openChatWidget()" style="width:60px;height:60px; position:relative;" id="chatToggleBtn">
+            <i class="fas fa-comments" id="chatBtnIcon"></i>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="chatBadge" style="display:none; font-size:10px; min-width:20px; height:20px; line-height:20px; padding:0 5px; animation: chatPulse 1.5s infinite;"></span>
+        </button>
+        <!-- Notification Dot (shown when chat is open + minimized) -->
+        <div id="chatNotifDot" style="display:none; position:absolute; bottom:75px; right:170px; width:16px; height:16px; background:#dc3545; border-radius:50%; animation: chatPulse 1.5s infinite; cursor:pointer; z-index:10000;" onclick="maximizeChatWidget()">
+            <span style="position:absolute; top:-2px; right:-2px; width:10px; height:10px; background:#dc3545; border-radius:50;"></span>
+        </div>
+        <!-- Chat Box -->
+        <div id="chatBox" class="chat-state-closed flex-column" style="position:absolute; bottom:70px; right:0; width:380px; max-width:calc(100vw - 40px); background:white; border-radius:12px; box-shadow:0 4px 20px rgba(0,0,0,0.3); overflow:hidden;">
+            <!-- Chat Header -->
+            <div class="bg-primary text-white p-2 d-flex justify-content-between align-items-center">
+                <span class="d-flex align-items-center small"><i class="fas fa-comments me-2"></i>Team Chat <span class="badge bg-success ms-2" id="onlineUsersCount" style="font-size:9px;">0</span></span>
+                <div class="d-flex gap-1">
+                    <button class="btn btn-sm btn-light border-0" id="btnMinMax" onclick="toggleMinimizeChat()" title="Minimize">
+                        <i class="fas fa-minus" id="chatMinIcon"></i>
+                    </button>
+                    <button class="btn btn-sm btn-light border-0" onclick="closeChatWidget()" title="Close">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </div>
+            <!-- Private chat target bar -->
+            <div id="chatPrivateTarget" style="display:none;"></div>
+            <!-- Chat Body (minimizable) -->
+            <div id="chatBody" class="chat-body-visible" style="flex-direction:column; overflow:hidden;">
+                <!-- Online Users Bar (widget) -->
+                <div id="onlineUsersList" class="border-bottom" style="max-height:80px; overflow-y:auto; background:white; padding:2px 6px;"></div>
+                <div id="chatMessages" style="flex:1; overflow-y:auto; padding:10px; background:#f8f9fa; max-height:300px;">
+                </div>
+                <div class="p-2 border-top">
+                    <div class="input-group">
+                        <input type="text" id="chatInput" class="form-control" placeholder="Type a message..." onkeypress="if(event.key==='Enter'){event.preventDefault();sendChatMessage()}">
+                        <button class="btn btn-primary" onclick="sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                    <input type="file" id="chatFileInput" style="display:none" onchange="uploadChatFile(this)">
+                    <button class="btn btn-sm btn-outline-secondary mt-1" onclick="document.getElementById('chatFileInput').click()">
+                        <i class="fas fa-paperclip me-1"></i> Attach File
+                    </button>
+                </div>
+            </div>
+        </div>
+        <style>
+            @@keyframes chatPulse {
+                0% { transform: scale(1); opacity:1; }
+                50% { transform: scale(1.3); opacity:0.8; }
+                100% { transform: scale(1); opacity:1; }
+            }
+            #chatToggleBtn:focus { box-shadow: 0 0 0 3px rgba(13,110,253,0.5) !important; }
+        </style>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        // Base URL for all AJAX/fetch calls (handles /frontofficeerp sub-app path)
+        window.baseUrl = '@Url.Content("~/")';
+        if (window.baseUrl.endsWith('/')) window.baseUrl = window.baseUrl.slice(0, -1);
+    </script>
+    <script>
+        // ===================== SIDEBAR TOGGLE =====================
+        function toggleSidebar() {
+            var sidebar = document.getElementById('sidebar-wrapper');
+            var overlay = document.getElementById('sidebar-overlay');
+            sidebar.classList.toggle('sidebar-open');
+            overlay.classList.toggle('sidebar-overlay-visible');
+            document.body.classList.toggle('sidebar-active');
+        }
+
+        // Close sidebar on nav link click (mobile)
+        document.querySelectorAll('#sidebar-wrapper .list-group-item').forEach(function(link) {
+            link.addEventListener('click', function() {
+                if (window.innerWidth < 992) toggleSidebar();
+            });
+        });
+
+        // ===================== MOBILE BOTTOM NAV - Active State =====================
+        (function() {
+            var path = window.location.pathname.toLowerCase();
+            document.querySelectorAll('.mobile-nav-item').forEach(function(item) {
+                var href = (item.getAttribute('href') || '').toLowerCase();
+                if (href !== 'javascript:void(0)' && path.startsWith(href)) {
+                    item.classList.add('mobile-nav-active');
+                }
+            });
+            // Also update sidebar active
+            document.querySelectorAll('#sidebar-wrapper .list-group-item').forEach(function(item) {
+                var href = (item.getAttribute('href') || '').toLowerCase();
+                if (href && path.startsWith(href) && href !== '/frontofficeerp/') {
+                    item.style.borderLeft = '3px solid #0d6efd';
+                    item.style.background = '#343a40';
+                }
+            });
+        })();
+
+        // Sync mobile chat badge with sidebar badge
+        function updateMobileChatBadge() {
+            var sidebarBadge = document.getElementById('chat-unread-badge');
+            var mobileBadge = document.getElementById('mobile-chat-badge');
+            if (!sidebarBadge || !mobileBadge) return;
+            var count = sidebarBadge.textContent || '0';
+            if (parseInt(count) > 0) {
+                mobileBadge.textContent = count;
+                mobileBadge.style.display = 'inline-flex';
+            } else {
+                mobileBadge.style.display = 'none';
+            }
+        }
+        setInterval(updateMobileChatBadge, 2000);
+
+        // ===================== PWA INSTALL =====================
+        var deferredPrompt = null;
+
+        window.addEventListener('beforeinstallprompt', function(e) {
+            e.preventDefault();
+            deferredPrompt = e;
+            // Show install banner after 3 seconds
+            setTimeout(function() {
+                var dismissed = localStorage.getItem('pwa-install-dismissed');
+                if (!dismissed && !window.matchMedia('(display-mode: standalone)').matches) {
+                    document.getElementById('pwa-install-banner').style.display = 'block';
+                }
+            }, 3000);
+        });
+
+        function installPWA() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function(choiceResult) {
+                if (choiceResult.outcome === 'accepted') {
+                    console.log('PWA installed');
+                }
+                deferredPrompt = null;
+                document.getElementById('pwa-install-banner').style.display = 'none';
+            });
+        }
+
+        function dismissInstallBanner() {
+            document.getElementById('pwa-install-banner').style.display = 'none';
+            localStorage.setItem('pwa-install-dismissed', '1');
+        }
+
+        window.addEventListener('appinstalled', function() {
+            console.log('PWA installed successfully');
+            document.getElementById('pwa-install-banner').style.display = 'none';
+            deferredPrompt = null;
+        });
+
+        // ===================== SERVICE WORKER REGISTRATION =====================
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register(window.baseUrl + '/sw.js')
+                    .then(function(registration) {
+                        console.log('SW registered:', registration.scope);
+                        registration.addEventListener('updatefound', function() {
+                            var newWorker = registration.installing;
+                            newWorker.addEventListener('statechange', function() {
+                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                    // New update available
+                                    console.log('New SW update available');
+                                }
+                            });
+                        });
+                    })
+                    .catch(function(error) {
+                        console.log('SW registration failed:', error);
+                    });
+            });
+        }
+
+        // ===================== CHAT WIDGET STATE MACHINE =====================
+        let chatState = 'closed';
+        let unreadCount = 0;
+
+        function setChatState(newState) {
+            chatState = newState;
+            const box = document.getElementById('chatBox');
+            const body = document.getElementById('chatBody');
+            const icon = document.getElementById('chatMinIcon');
+            const btnIcon = document.getElementById('chatBtnIcon');
+            const badge = document.getElementById('chatBadge');
+            const notifDot = document.getElementById('chatNotifDot');
+
+            box.classList.remove('chat-state-closed', 'chat-state-open', 'chat-state-minimized');
+            body.classList.remove('chat-body-visible', 'chat-body-hidden');
+
+            switch (newState) {
+                case 'closed':
+                    box.classList.add('chat-state-closed');
+                    btnIcon.className = 'fas fa-comments';
+                    break;
+                case 'open':
+                    box.classList.add('chat-state-open');
+                    body.classList.add('chat-body-visible');
+                    icon.className = 'fas fa-minus';
+                    document.getElementById('btnMinMax').title = 'Minimize';
+                    btnIcon.className = 'fas fa-comments';
+                    unreadCount = 0;
+                    badge.style.display = 'none';
+                    notifDot.style.display = 'none';
+                    const msgs = document.getElementById('chatMessages');
+                    if (msgs) msgs.scrollTop = msgs.scrollHeight;
+                    break;
+                case 'minimized':
+                    box.classList.add('chat-state-minimized');
+                    body.classList.add('chat-body-hidden');
+                    icon.className = 'fas fa-expand';
+                    document.getElementById('btnMinMax').title = 'Maximize';
+                    break;
+            }
+        }
+
+        function openChatWidget() {
+            if (chatState === 'minimized') setChatState('open');
+            else if (chatState === 'closed') setChatState('open');
+        }
+
+        function closeChatWidget() { setChatState('closed'); }
+        function toggleMinimizeChat() {
+            if (chatState === 'open') setChatState('minimized');
+            else if (chatState === 'minimized') setChatState('open');
+        }
+        function maximizeChatWidget() { setChatState('open'); }
+
+        function incrementUnread() {
+            unreadCount++;
+            const badge = document.getElementById('chatBadge');
+            const notifDot = document.getElementById('chatNotifDot');
+            if (chatState === 'closed') { badge.textContent = unreadCount; badge.style.display = 'block'; }
+            if (chatState === 'minimized') { badge.textContent = unreadCount; badge.style.display = 'block'; notifDot.style.display = 'block'; }
+        }
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

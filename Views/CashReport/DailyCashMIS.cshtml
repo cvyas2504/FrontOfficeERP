@@ -1,0 +1,396 @@
+@model CashReport
+@using FrontOfficeERP.Models
+@{
+    Layout = null;
+}
+
+@{
+    var M = Model ?? new CashReport();
+    var reportDate = M.ReportDate != default ? M.ReportDate : DateTime.Today;
+    var opdCash = M.OpCash - M.OpDiscount - M.OpRefund - M.OpOutstand + M.OpOutstandRec;
+    var ipdCash = M.IpCash - M.IpDiscount - M.IpRefund - M.IpOutstand + M.IpOutstandRec;
+    var netAmt = opdCash + ipdCash + M.TpaAmount;
+    var netCash = netAmt - M.ByCardPaytm - M.NeftImpsRtgs - M.Cheque - M.ImpsRefund
+                  - M.TransferToAccount - M.TransferToHO - M.TpaAmount;
+    var totalAdvance = M.AdvanceAmount1 + M.AdvanceAmount2;
+    var balAmt = netCash - M.ShortAmount + totalAdvance;
+    var impsTotal = M.ImpsAmount + M.OpPaytm + M.IpPaytm;
+
+    var companies = M.CompanyOutstandings?.ToList() ?? new List<CashReportCompanyOutstanding>();
+    var defaultCos = new[] { "STAR HEALTH", "MEDI ASSIST", "PARAMOUNT HEALTH INS.", "HERITAGE HEALTH",
+                             "RGHS", "GENINS INDIA", "VIDAL HEALTH", "ICICI LOMBARD",
+                             "FAMILY HEALTH", "HZL", "ATDC-UDAIPUR" };
+    if (!companies.Any()) { companies = defaultCos.Select(n => new CashReportCompanyOutstanding { CompanyName = n }).ToList(); }
+    var cc = companies.Count;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Daily Cash MIS - @M.ReportDate.ToString("dd-MM-yyyy")</title>
+    <style>
+        @@page { size: A4 landscape; margin: 5mm 8mm; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Calibri', 'Arial', sans-serif;
+            font-size: 9pt;
+            color: #000;
+            line-height: 1.2;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        .rpt-header { text-align: center; margin-bottom: 4px; }
+        .rpt-title  { font-size: 16pt; font-weight: bold; letter-spacing: 1px; }
+        .rpt-date   { font-size: 10pt; font-weight: bold; margin-top: 2px;
+                      padding-bottom: 2px; border-bottom: 2px solid #000; display: inline-block; }
+
+        .mis {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        .mis th, .mis td {
+            border: 1px solid #000;
+            padding: 2.5px 5px;
+            vertical-align: middle;
+            font-size: 8.5pt;
+        }
+
+        .mis col.g1  { width: 24px;  }
+        .mis col.g2  { width: 16%;   }
+        .mis col.g3  { width: 10%;   }
+        .mis col.g4  { width: 24px;  }
+        .mis col.g5  { width: 16%;   }
+        .mis col.g6  { width: 8%;    }
+        .mis col.g7  { width: 8%;    }
+        .mis col.g8  { width: 8%;    }
+        .mis col.g9  { width: 8%;    }
+        .mis col.g10 { width: 8%;    }
+
+        .ac { text-align: center; }
+        .al { text-align: left; padding-left: 5px; }
+        .ar { text-align: right; padding-right: 5px;
+              font-family: 'Consolas', 'Courier New', monospace;
+              font-variant-numeric: tabular-nums; }
+
+        .hdr-blue { background: #4472C4; color: #fff; font-weight: bold; text-align: center; }
+        .hdr-sub  { background: #D6E4F0; color: #333; font-weight: bold; font-size: 7.5pt; text-align: center; }
+
+        .sec-collect { background: #D9E2F3; font-weight: bold; }
+        .sec-formula { background: #B4C6E7; font-weight: bold; }
+        .sec-data    { background: #fff; }
+        .sec-alt     { background: #F2F2F2; }
+
+        .sec-net      { background: #FFE699; font-weight: bold; font-size: 9.5pt; }
+        .sec-netcash  { background: #FFD966; font-weight: bold; font-size: 9.5pt; }
+        .sec-short    { background: #F4B084; font-weight: bold; }
+        .sec-balance  { background: #A9D08E; font-weight: bold; font-size: 9.5pt; }
+
+        .pm-box  { background: #D9E2F3; font-weight: bold; font-size: 8pt;
+                    text-align: center; vertical-align: middle; }
+        .pm-label { font-weight: bold; text-align: left; padding-left: 4px; font-size: 8pt; }
+        .pm-total { font-weight: bold; text-align: left; padding-left: 4px; font-size: 8pt;
+                    background: #D6E4F0; }
+
+        .co-total { font-weight: bold; background: #D6E4F0; }
+
+        .rsp td { border: none !important; height: 6px; background: #fff !important; }
+
+        .sig-row { display: flex; justify-content: space-between; margin-top: 10px; padding: 0 10px; }
+        .sig-box { text-align: center; font-weight: bold; font-size: 8pt; width: 130px; }
+        .sig-ln  { border-top: 1px solid #000; margin-top: 18px; padding-top: 3px; }
+
+        .noprint { margin-bottom: 6px; text-align: center; }
+        .noprint button { padding: 8px 36px; font-size: 13pt; background: #4472C4; color: #fff;
+                          border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .noprint button:hover { background: #2F5496; }
+        @@media print { .noprint { display: none !important; } body { margin: 0; padding: 0; } }
+    </style>
+</head>
+<body>
+
+    <div class="noprint"><button onclick="window.print()">Print Report</button></div>
+
+    <div class="rpt-header">
+        <div class="rpt-title">Daily Cash Report</div>
+        <div class="rpt-date">Date of Month: @reportDate.ToString("dd-MM-yyyy")</div>
+    </div>
+
+    <table class="mis">
+        <colgroup>
+            <col class="g1" /><col class="g2" /><col class="g3" />
+            <col class="g4" /><col class="g5" />
+            <col class="g6" /><col class="g7" /><col class="g8" /><col class="g9" /><col class="g10" />
+        </colgroup>
+
+        <!-- R1: OPD COLLECTION + COMPANY BANNER (rowspan=3) -->
+        <tr>
+            <td colspan="3" class="sec-collect al">OPD Collection</td>
+            <td colspan="7" rowspan="3" class="hdr-blue" style="font-size:10pt; letter-spacing:.5px;">
+                COMPANY WISE OUTSTANDING
+            </td>
+        </tr>
+
+        <!-- R2: OP DISCOUNT + Sub-headers -->
+        <tr>
+            <td class="ac sec-data"></td>
+            <td class="al sec-data">OP DISCOUNT</td>
+            <td class="ar sec-data">@M.OpDiscount.ToString("N0")</td>
+            <td colspan="2" rowspan="2" class="hdr-sub">OP O/S</td>
+            <td rowspan="2" class="hdr-sub">IP O/S</td>
+            <td colspan="2" rowspan="2" class="hdr-sub">IP O/S</td>
+            <td rowspan="2" class="hdr-sub">OP O/S</td>
+        </tr>
+
+        <!-- R3: OP REFUND + Column headers -->
+        <tr>
+            <td class="ac sec-alt"></td>
+            <td class="al sec-alt">OP REFUND</td>
+            <td class="ar sec-alt">@M.OpRefund.ToString("N0")</td>
+            <td class="hdr-sub">OPD</td>
+            <td class="hdr-sub">IPD</td>
+            <td class="hdr-sub">DIS.</td>
+            <td class="hdr-sub">REC.</td>
+            <td class="hdr-sub">REC.</td>
+        </tr>
+
+        <!-- R4: OP OUTSTAND + STAR HEALTH -->
+        <tr class="sec-data">
+            <td class="ac"></td><td class="al">OP OUTSTAND</td><td class="ar">@M.OpOutstand.ToString("N0")</td>
+            <td class="ac">1</td><td class="al" style="font-size:8pt;">STAR HEALTH</td>
+            <td class="ar">@(companies.Count > 0 && companies[0].OpOsOpd != 0 ? companies[0].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 0 && companies[0].IpOsIpd != 0 ? companies[0].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 0 && companies[0].IpOsDis != 0 ? companies[0].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 0 && companies[0].IpOsRec != 0 ? companies[0].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 0 && companies[0].OpOsRec != 0 ? companies[0].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R5: OP OUTSTAND DIS. + MEDI ASSIST -->
+        <tr class="sec-alt">
+            <td class="ac"></td><td class="al">OP OUTSTAND DIS.</td><td class="ar">@M.OpOutstandDis.ToString("N0")</td>
+            <td class="ac">2</td><td class="al" style="font-size:8pt;">MEDI ASSIST</td>
+            <td class="ar">@(companies.Count > 1 && companies[1].OpOsOpd != 0 ? companies[1].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 1 && companies[1].IpOsIpd != 0 ? companies[1].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 1 && companies[1].IpOsDis != 0 ? companies[1].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 1 && companies[1].IpOsRec != 0 ? companies[1].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 1 && companies[1].OpOsRec != 0 ? companies[1].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R6: OP OUTSTAND REC. + PARAMOUNT -->
+        <tr class="sec-data">
+            <td class="ac"></td><td class="al">OP OUTSTAND REC.</td><td class="ar">@M.OpOutstandRec.ToString("N0")</td>
+            <td class="ac">3</td><td class="al" style="font-size:8pt;">PARAMOUNT HEALTH INS.</td>
+            <td class="ar">@(companies.Count > 2 && companies[2].OpOsOpd != 0 ? companies[2].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 2 && companies[2].IpOsIpd != 0 ? companies[2].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 2 && companies[2].IpOsDis != 0 ? companies[2].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 2 && companies[2].IpOsRec != 0 ? companies[2].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 2 && companies[2].OpOsRec != 0 ? companies[2].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R7: OPD CASH (rs=8) + HERITAGE HEALTH -->
+        <tr class="sec-formula">
+            <td rowspan="8" class="ac"></td>
+            <td rowspan="8" class="al">OPD CASH</td>
+            <td rowspan="8" class="ar">@opdCash.ToString("N0")</td>
+            <td class="ac">4</td><td class="al" style="font-size:8pt;">HERITAGE HEALTH</td>
+            <td class="ar">@(companies.Count > 3 && companies[3].OpOsOpd != 0 ? companies[3].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 3 && companies[3].IpOsIpd != 0 ? companies[3].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 3 && companies[3].IpOsDis != 0 ? companies[3].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 3 && companies[3].IpOsRec != 0 ? companies[3].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 3 && companies[3].OpOsRec != 0 ? companies[3].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R8: RGHS -->
+        <tr class="sec-alt">
+            <td class="ac">5</td><td class="al" style="font-size:8pt;">RGHS</td>
+            <td class="ar">@(companies.Count > 4 && companies[4].OpOsOpd != 0 ? companies[4].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 4 && companies[4].IpOsIpd != 0 ? companies[4].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 4 && companies[4].IpOsDis != 0 ? companies[4].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 4 && companies[4].IpOsRec != 0 ? companies[4].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 4 && companies[4].OpOsRec != 0 ? companies[4].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R9: GENINS INDIA -->
+        <tr class="sec-collect">
+            <td class="ac">6</td><td class="al" style="font-size:8pt;">GENINS INDIA</td>
+            <td class="ar">@(companies.Count > 5 && companies[5].OpOsOpd != 0 ? companies[5].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 5 && companies[5].IpOsIpd != 0 ? companies[5].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 5 && companies[5].IpOsDis != 0 ? companies[5].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 5 && companies[5].IpOsRec != 0 ? companies[5].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 5 && companies[5].OpOsRec != 0 ? companies[5].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R10: VIDAL HEALTH -->
+        <tr class="sec-data">
+            <td class="ac">7</td><td class="al" style="font-size:8pt;">VIDAL HEALTH</td>
+            <td class="ar">@(companies.Count > 6 && companies[6].OpOsOpd != 0 ? companies[6].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 6 && companies[6].IpOsIpd != 0 ? companies[6].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 6 && companies[6].IpOsDis != 0 ? companies[6].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 6 && companies[6].IpOsRec != 0 ? companies[6].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 6 && companies[6].OpOsRec != 0 ? companies[6].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R11: ICICI LOMBARD -->
+        <tr class="sec-alt">
+            <td class="ac">8</td><td class="al" style="font-size:8pt;">ICICI LOMBARD</td>
+            <td class="ar">@(companies.Count > 7 && companies[7].OpOsOpd != 0 ? companies[7].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 7 && companies[7].IpOsIpd != 0 ? companies[7].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 7 && companies[7].IpOsDis != 0 ? companies[7].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 7 && companies[7].IpOsRec != 0 ? companies[7].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 7 && companies[7].OpOsRec != 0 ? companies[7].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R12: FAMILY HEALTH -->
+        <tr class="sec-data">
+            <td class="ac">9</td><td class="al" style="font-size:8pt;">FAMILY HEALTH</td>
+            <td class="ar">@(companies.Count > 8 && companies[8].OpOsOpd != 0 ? companies[8].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 8 && companies[8].IpOsIpd != 0 ? companies[8].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 8 && companies[8].IpOsDis != 0 ? companies[8].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 8 && companies[8].IpOsRec != 0 ? companies[8].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 8 && companies[8].OpOsRec != 0 ? companies[8].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R13: HZL -->
+        <tr class="sec-alt">
+            <td class="ac">10</td><td class="al" style="font-size:8pt;">HZL</td>
+            <td class="ar">@(companies.Count > 9 && companies[9].OpOsOpd != 0 ? companies[9].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 9 && companies[9].IpOsIpd != 0 ? companies[9].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 9 && companies[9].IpOsDis != 0 ? companies[9].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 9 && companies[9].IpOsRec != 0 ? companies[9].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 9 && companies[9].OpOsRec != 0 ? companies[9].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- R14: ATDC-UDAIPUR -->
+        <tr class="sec-data">
+            <td class="ac">11</td><td class="al" style="font-size:8pt;">ATDC-UDAIPUR</td>
+            <td class="ar">@(companies.Count > 10 && companies[10].OpOsOpd != 0 ? companies[10].OpOsOpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 10 && companies[10].IpOsIpd != 0 ? companies[10].IpOsIpd.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 10 && companies[10].IpOsDis != 0 ? companies[10].IpOsDis.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 10 && companies[10].IpOsRec != 0 ? companies[10].IpOsRec.ToString("N0") : "")</td>
+            <td class="ar">@(companies.Count > 10 && companies[10].OpOsRec != 0 ? companies[10].OpOsRec.ToString("N0") : "")</td>
+        </tr>
+
+        <!-- IPD CASH + TOTAL -->
+        <tr class="sec-formula">
+            <td class="ac"></td><td class="al">IPD CASH</td><td class="ar">@ipdCash.ToString("N0")</td>
+            <td colspan="2" class="co-total ac">TOTAL</td>
+            <td class="ar co-total">@companies.Sum(c => c.OpOsOpd).ToString("N0")</td>
+            <td class="ar co-total">@companies.Sum(c => c.IpOsIpd).ToString("N0")</td>
+            <td class="ar co-total">@companies.Sum(c => c.IpOsDis).ToString("N0")</td>
+            <td class="ar co-total">@companies.Sum(c => c.IpOsRec).ToString("N0")</td>
+            <td class="ar co-total">@companies.Sum(c => c.OpOsRec).ToString("N0")</td>
+        </tr>
+
+        <!-- TPA AMOUNT -->
+        <tr class="sec-formula">
+            <td class="ac"></td><td class="al">TPA AMOUNT</td><td class="ar">@M.TpaAmount.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+        <!-- NET AMOUNT + IMPS label -->
+        <tr class="sec-net">
+            <td class="ac"></td><td class="al">NET AMOUNT</td><td class="ar">@netAmt.ToString("N0")</td>
+            <td class="pm-label">IMPS</td><td colspan="6"></td>
+        </tr>
+
+        <!-- BY CARD/PAYTM + OP PAYTM -->
+        <tr class="sec-data">
+            <td class="ac"></td><td class="al">BY CARD / PAYTM</td><td class="ar">@M.ByCardPaytm.ToString("N0")</td>
+            <td class="pm-label">OP PAYTM</td><td colspan="2" class="ar" style="font-size:8pt;">@M.OpPaytm.ToString("N0")</td>
+            <td colspan="4"></td>
+        </tr>
+
+        <!-- NEFT/IMPS/RTGS + IP PAYTM -->
+        <tr class="sec-alt">
+            <td class="ac"></td><td class="al">NEFT / IMPS / RTGS</td><td class="ar">@M.NeftImpsRtgs.ToString("N0")</td>
+            <td class="pm-label">IP PAYTM</td><td colspan="2" class="ar" style="font-size:8pt;">@M.IpPaytm.ToString("N0")</td>
+            <td colspan="4"></td>
+        </tr>
+
+        <!-- CHEQUE + TOTAL -->
+        <tr class="sec-data">
+            <td class="ac"></td><td class="al">CHEQUE</td><td class="ar">@M.Cheque.ToString("N0")</td>
+            <td class="pm-total">TOTAL</td><td colspan="2" class="ar sec-formula" style="font-size:8pt;">@impsTotal.ToString("N0")</td>
+            <td colspan="4"></td>
+        </tr>
+
+        <!-- IMPS REFUND -->
+        <tr class="sec-alt">
+            <td class="ac"></td><td class="al">IMPS REFUND</td><td class="ar">@M.ImpsRefund.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+        <!-- TPA FUND -->
+        <tr class="sec-data">
+            <td class="ac"></td><td class="al">TPA FUND</td><td class="ar">@M.TpaAmount.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+        <!-- TRANSFER TO A/C -->
+        <tr class="sec-alt">
+            <td class="ac"></td><td class="al">TRANSFER TO A/C</td><td class="ar">@M.TransferToAccount.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+        <!-- TRANSFER TO HO -->
+        <tr class="sec-data">
+            <td class="ac"></td><td class="al">TRANSFER TO HO</td><td class="ar">@M.TransferToHO.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+        <!-- NET CASH AMOUNT -->
+        <tr class="sec-netcash">
+            <td class="ac"></td><td class="al">NET CASH AMOUNT</td><td class="ar">@netCash.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+        <!-- SPACER -->
+        <tr class="rsp"><td colspan="10"></td></tr>
+
+        <!-- SHORT AMOUNT USER -->
+        <tr class="sec-short">
+            <td class="ac"></td>
+            <td class="al">SHORT AMOUNT @if(M.ShortAmountUser != null){<text>USER (@M.ShortAmountUser)</text>}</td>
+            <td class="ar">@M.ShortAmount.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+        <!-- ADVANCE AMOUNT 1 -->
+        @if (M.AdvanceAmount1 > 0 || M.AdvanceDate1.HasValue)
+        {
+            <tr class="sec-data">
+                <td class="ac"></td><td class="al" style="font-weight:bold;">ADVANCE AMOUNT</td><td class="ar" style="font-weight:bold;">@M.AdvanceAmount1.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+        }
+
+        <!-- ADVANCE AMOUNT 2 -->
+        @if (M.AdvanceAmount2 > 0 || M.AdvanceDate2.HasValue)
+        {
+            <tr class="sec-alt">
+                <td class="ac"></td><td class="al" style="font-weight:bold;">ADVANCE AMOUNT</td><td class="ar" style="font-weight:bold;">@M.AdvanceAmount2.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+        }
+
+        <!-- SPACER -->
+        <tr class="rsp"><td colspan="10"></td></tr>
+
+        <!-- BALANCE AMOUNT -->
+        <tr class="sec-balance">
+            <td class="ac"></td><td class="al">BALANCE AMOUNT</td><td class="ar">@balAmt.ToString("N0")</td>
+            <td colspan="7"></td>
+        </tr>
+
+    </table>
+
+    <div class="sig-row">
+        <div class="sig-box"><div class="sig-ln">Cashier</div></div>
+        <div class="sig-box"><div class="sig-ln">Accounts Dept.</div></div>
+        <div class="sig-box"><div class="sig-ln">Authorized Signatory</div></div>
+    </div>
+
+</body>
+</html>

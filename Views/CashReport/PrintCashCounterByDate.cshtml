@@ -1,0 +1,336 @@
+@model CashCounterReportViewModel
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cash Counter Report - @Model.ReportDate.ToString("dd-MM-yyyy")</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            font-size: 12px;
+            padding: 10px;
+            color: #000;
+        }
+        .report-header {
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .report-table th,
+        .report-table td {
+            border: 1px solid #000;
+            padding: 5px 8px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .report-table .label-col {
+            text-align: left;
+            padding-left: 10px;
+            white-space: nowrap;
+        }
+        .report-table .value-col {
+            text-align: right;
+            padding-right: 10px;
+            font-family: 'Consolas', 'Courier New', monospace;
+        }
+        .row-bold td {
+            font-weight: bold;
+            background-color: #f0f0f0;
+        }
+        .row-total td {
+            font-weight: bold;
+            background-color: #d9d9d9;
+        }
+        .company-name {
+            text-align: left;
+        }
+        .print-actions {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        .print-btn {
+            padding: 10px 30px;
+            font-size: 15px;
+            background: #007bff;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .print-btn:hover {
+            background: #0056b3;
+        }
+        @@page {
+            size: A4 landscape;
+            margin: 10mm;
+        }
+        @@media print {
+            body { padding: 0; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Print Button -->
+    <div class="print-actions no-print">
+        <button class="print-btn" onclick="window.print()">Print Report</button>
+    </div>
+
+    <div class="report-header">
+        @Model.ReportDate.ToString("dd-MM-yyyy")
+    </div>
+
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th style="width:28%;">Particulars</th>
+                <th style="width:13%;">Amount</th>
+                <th style="width:1%;"></th>
+                <th style="width:1%;"></th>
+                <th style="width:14%;">Company</th>
+                <th style="width:9%;">OP O/S OPD</th>
+                <th style="width:9%;">IP O/S IPD</th>
+                <th style="width:9%;">IP O/S DIS.</th>
+                <th style="width:9%;">IP O/S REC.</th>
+                <th style="width:9%;">OP O/S REC.</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td colspan="10" style="text-align:center; font-weight:bold; background:#d9d9d9; font-size:14px;">
+                    CASH COUNTER REPORT
+                </td>
+            </tr>
+
+            <tr>
+                <td class="label-col">OPD Collection</td>
+                <td class="value-col">@Model.OpdCollection.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">OP DISCOUNT</td>
+                <td class="value-col">@Model.OpDiscount.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">OP REFUND</td>
+                <td class="value-col">@Model.OpRefund.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">OP OUTSTAND</td>
+                <td class="value-col">@Model.OpOutstand.ToString("N0")</td>
+                <td colspan="6" rowspan="2" style="text-align:center; font-weight:bold; font-size:13px; vertical-align:middle;">
+                    COMPANY WISE OUTSTANDING
+                </td>
+                <td colspan="2"></td>
+            </tr>
+            <tr>
+                <td class="label-col">OP OUTSTAND DIS.</td>
+                <td class="value-col">@Model.OpOutstandDis.ToString("N0")</td>
+                <td colspan="2"></td>
+            </tr>
+            <tr>
+                <td class="label-col">OP OUTSTAND REC.</td>
+                <td class="value-col">@Model.OpOutstandRec.ToString("N0")</td>
+                <td style="text-align:center; font-weight:bold; font-size:11px;">OP O/S OPD</td>
+                <td style="text-align:center; font-weight:bold; font-size:11px;">IP O/S IPD</td>
+                <td style="text-align:center; font-weight:bold; font-size:11px;">IP O/S DIS.</td>
+                <td style="text-align:center; font-weight:bold; font-size:11px;">IP O/S REC.</td>
+                <td style="text-align:center; font-weight:bold; font-size:11px;">OP O/S REC.</td>
+            </tr>
+
+            @{
+                var hasCompanies = Model.CompanyOutstandings != null && Model.CompanyOutstandings.Any();
+                var defaultCompanies = new[] { "STAR HEALTH", "MEDI ASSIST", "PARAMOUNT HEALTH INS.", "HERITAGE HEALTH", "RGHS", "GENINS INDIA", "VIDAL HEALTH", "ICICI LOMBARD", "FAMILY HEALTH", "HZL", "ATDC-UDAIPUR" };
+                var companyCount = hasCompanies ? Model.CompanyOutstandings.Count : defaultCompanies.Length;
+            }
+
+            @for (int i = 0; i < companyCount; i++)
+            {
+                var isLast = (i == companyCount - 1);
+                <tr class="@(isLast ? "row-total" : "")">
+                    @if (i == 0)
+                    {
+                        <td class="label-col" style="font-weight:bold;" rowspan="@companyCount">OPD CASH</td>
+                        <td class="value-col" style="font-weight:bold;" rowspan="@companyCount">@Model.OpdCash.ToString("N0")</td>
+                    }
+                    @if (hasCompanies)
+                    {
+                        var comp = Model.CompanyOutstandings[i];
+                        <td style="text-align:center;">@comp.SerialNo</td>
+                        <td class="company-name">@comp.CompanyName</td>
+                        <td>@comp.OpOsOpd.ToString("N0")</td>
+                        <td>@comp.IpOsIpd.ToString("N0")</td>
+                        <td>@comp.IpOsDis.ToString("N0")</td>
+                        <td>@comp.IpOsRec.ToString("N0")</td>
+                        <td>@comp.OpOsRec.ToString("N0")</td>
+                    }
+                    else
+                    {
+                        <td style="text-align:center;">@(i + 1)</td>
+                        <td class="company-name">@defaultCompanies[i]</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    }
+                </tr>
+            }
+
+            <tr>
+                <td class="label-col">IP Collection</td>
+                <td class="value-col">@Model.IpCollection.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">IP DISCOUNT</td>
+                <td class="value-col">@Model.IpDiscount.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">IP REFUND</td>
+                <td class="value-col">@Model.IpRefund.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">IP OUTSTAND</td>
+                <td class="value-col">@Model.IpOutstand.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">IP OUTSTAND DIS.</td>
+                <td class="value-col">@Model.IpOutstandDis.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">IP OUTSTAND REC.</td>
+                <td class="value-col">@Model.IpOutstandRec.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr class="row-bold">
+                <td class="label-col">IPD CASH</td>
+                <td class="value-col">@Model.IpdCash.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr class="row-bold">
+                <td class="label-col">TPA AMOUNT</td>
+                <td class="value-col">@Model.TpaAmount.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr class="row-bold">
+                <td class="label-col">NET AMOUNT</td>
+                <td class="value-col">@Model.NetAmount.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">BY CARD/PAYTM</td>
+                <td class="value-col">@Model.CardPaytm.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">NEFT/IMPS/RTGS</td>
+                <td class="value-col">@Model.NeftImpsRtgs.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+            <tr>
+                <td class="label-col">CHEQUE</td>
+                <td class="value-col">@Model.Cheque.ToString("N0")</td>
+                <td colspan="5"></td>
+            </tr>
+            <tr>
+                <td class="label-col">IMPS REFUND</td>
+                <td class="value-col">@Model.ImpsRefund.ToString("N0")</td>
+                <td colspan="5"></td>
+            </tr>
+            <tr>
+                <td class="label-col">TPA FUND</td>
+                <td class="value-col">@Model.TpaFund.ToString("N0")</td>
+                <td colspan="2"></td>
+                <td style="font-weight:bold;">IMPS</td>
+                <td>@Model.ImpsAmount.ToString("N0")</td>
+                <td colspan="4"></td>
+            </tr>
+            <tr>
+                <td class="label-col">TRANSFER TO A/C</td>
+                <td class="value-col">@Model.TransferToAccount.ToString("N0")</td>
+                <td colspan="2"></td>
+                <td style="font-weight:bold;">OP PAYTM</td>
+                <td colspan="2"></td>
+                <td>@Model.OpPaytmAmount.ToString("N0")</td>
+                <td colspan="2"></td>
+            </tr>
+            <tr>
+                <td class="label-col">TRANSFER TO HO</td>
+                <td class="value-col">@Model.TransferToHo.ToString("N0")</td>
+                <td colspan="2"></td>
+                <td style="font-weight:bold;">IP PAYTM</td>
+                <td colspan="2"></td>
+                <td>@Model.IpPaytmAmount.ToString("N0")</td>
+                <td colspan="2"></td>
+            </tr>
+            <tr class="row-total">
+                <td class="label-col">NET CASH AMOUNT</td>
+                <td class="value-col">@Model.NetCashAmount.ToString("N0")</td>
+                <td colspan="2"></td>
+                <td style="font-weight:bold;">TOTAL</td>
+                <td></td>
+                <td colspan="2"></td>
+                <td>@Model.PaytmTotal.ToString("N0")</td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="10" style="height:12px; border:none;"></td>
+            </tr>
+            <tr class="row-bold">
+                <td class="label-col">SHORT AMOUNT</td>
+                <td class="value-col">@Model.ShortAmount.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+
+            @if (Model.AdvanceAmounts != null && Model.AdvanceAmounts.Any())
+            {
+                foreach (var adv in Model.AdvanceAmounts)
+                {
+                    <tr>
+                        <td style="text-align:center;">@adv.AdvanceDate.ToString("dd-MM-yyyy")</td>
+                        <td class="label-col" style="font-weight:bold;">ADVANCE AMOUNT</td>
+                        <td class="value-col">@adv.Amount.ToString("N0")</td>
+                        <td colspan="7"></td>
+                    </tr>
+                }
+            }
+
+            <tr>
+                <td colspan="10" style="height:10px; border:none;"></td>
+            </tr>
+            <tr>
+                <td colspan="3"></td>
+                <td colspan="2" style="font-weight:bold;">SIGN.</td>
+                <td colspan="5"></td>
+            </tr>
+            <tr class="row-total">
+                <td class="label-col">BALANCE AMOUNT</td>
+                <td class="value-col">@Model.BalanceAmount.ToString("N0")</td>
+                <td colspan="7"></td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>

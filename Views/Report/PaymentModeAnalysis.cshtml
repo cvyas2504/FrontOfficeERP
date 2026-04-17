@@ -1,0 +1,108 @@
+@{
+    ViewData["Title"] = ViewBag.ReportTitle ?? "Payment Mode Analysis";
+}
+
+<style>
+    @@media print {
+        .no-print { display: none !important; }
+        body { font-size: 11px; }
+        .table { font-size: 10px; }
+    }
+    .pct-card { border-radius: 10px; padding: 20px; color: #fff; text-align: center; min-height: 110px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+    .pct-card .pct-value { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .pct-card .pct-label { font-size: 0.85rem; opacity: 0.9; margin-top: 4px; }
+    .pct-cash { background: linear-gradient(135deg, #198754 0%, #20c997 100%); }
+    .pct-card-wrap { background: linear-gradient(135deg, #0d6efd 0%, #6610f2 100%); }
+    .pct-online { background: linear-gradient(135deg, #fd7e14 0%, #ffc107 100%); }
+    .pct-tpa { background: linear-gradient(135deg, #6f42c1 0%, #d63384 100%); }
+    .total-row { background-color: #d1e7dd !important; font-weight: 700; }
+</style>
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <h4 class="mb-0"><i class="fas fa-credit-card me-2 text-primary"></i>@ViewBag.ReportTitle</h4>
+        <div>
+            <a href="/Report/Index" class="btn btn-outline-secondary btn-sm no-print"><i class="fas fa-arrow-left me-1"></i> Back</a>
+            <button onclick="window.print()" class="btn btn-primary btn-sm no-print"><i class="fas fa-print me-1"></i> Print</button>
+        </div>
+    </div>
+
+    <div class="text-center mb-3 d-print-block d-none">
+        <h4>Payment Mode Analysis</h4>
+        <h6>@Convert.ToDateTime(ViewBag.StartDate).ToString("dd-MMM-yyyy") to @Convert.ToDateTime(ViewBag.EndDate).ToString("dd-MMM-yyyy")</h6>
+    </div>
+
+    <div class="card mb-3 no-print">
+        <div class="card-body bg-light py-2 d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-calendar-alt me-1 text-primary"></i> <strong>Period:</strong> @Convert.ToDateTime(ViewBag.StartDate).ToString("dd-MMM-yyyy") &mdash; @Convert.ToDateTime(ViewBag.EndDate).ToString("dd-MMM-yyyy")</span>
+            <span class="text-muted small">Total: @(ViewBag.TotalPeriod?.Total?.ToString("#,##0.00") ?? "0.00")</span>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-sm-6"><div class="pct-card pct-cash"><i class="fas fa-money-bill-wave fa-2x mb-2" style="opacity:0.7;"></i><div class="pct-value">@(ViewBag.PercentageCash?.ToString("N1") ?? "0.0")%</div><div class="pct-label">Cash</div></div></div>
+        <div class="col-md-3 col-sm-6"><div class="pct-card pct-card-wrap"><i class="fas fa-credit-card fa-2x mb-2" style="opacity:0.7;"></i><div class="pct-value">@(ViewBag.PercentageCard?.ToString("N1") ?? "0.0")%</div><div class="pct-label">Card</div></div></div>
+        <div class="col-md-3 col-sm-6"><div class="pct-card pct-online"><i class="fas fa-mobile-alt fa-2x mb-2" style="opacity:0.7;"></i><div class="pct-value">@(ViewBag.PercentageOnline?.ToString("N1") ?? "0.0")%</div><div class="pct-label">Online</div></div></div>
+        <div class="col-md-3 col-sm-6"><div class="pct-card pct-tpa"><i class="fas fa-hospital fa-2x mb-2" style="opacity:0.7;"></i><div class="pct-value">@(ViewBag.PercentageTPA?.ToString("N1") ?? "0.0")%</div><div class="pct-label">TPA</div></div></div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-light"><h6 class="mb-0"><i class="fas fa-calendar-day me-1"></i> Daily Payment Breakdown</h6></div>
+        <div class="card-body p-2">
+            <div style="overflow-x: auto;">
+                <table class="table table-bordered table-sm table-striped mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th class="text-center" style="width:50px;">S.No</th><th style="min-width:110px;">Date</th>
+                            <th class="text-end">Cash</th><th class="text-end">Card</th><th class="text-end">Cheque</th>
+                            <th class="text-end">Paytm</th><th class="text-end">Transfer A/C</th><th class="text-end">Transfer HO</th>
+                            <th class="text-end">NEFT</th><th class="text-end">TPA</th>
+                            <th class="text-end fw-bold" style="background-color:#d1e7dd; color:#000;">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (ViewBag.DailyPayments != null)
+                        {
+                            int sno = 1;
+                            foreach (var day in ViewBag.DailyPayments)
+                            {
+                                <tr>
+                                    <td class="text-center">@sno</td>
+                                    <td>@Convert.ToDateTime(day.Date).ToString("dd-MMM-yyyy ddd")</td>
+                                    <td class="text-end">@(day.Cash?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(day.Card?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(day.Cheque?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(day.Paytm?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(day.TransferAC?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(day.TransferHO?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(day.NEFT?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(day.TPA?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end fw-bold bg-success bg-opacity-10">@(day.Total?.ToString("#,##0.00") ?? "0.00")</td>
+                                </tr>
+                                sno++;
+                            }
+                        }
+                        else { <tr><td colspan="11" class="text-center text-muted py-3">No payment data found.</td></tr> }
+                    </tbody>
+                    @if (ViewBag.TotalPeriod != null)
+                    {
+                        <tfoot>
+                            <tr class="total-row">
+                                <td colspan="2" class="text-center">TOTAL</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.Cash?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.Card?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.Cheque?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.Paytm?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.TransferAC?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.TransferHO?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.NEFT?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end">@(ViewBag.TotalPeriod.TPA?.ToString("#,##0.00") ?? "0.00")</td>
+                                <td class="text-end fs-6">@(ViewBag.TotalPeriod.Total?.ToString("#,##0.00") ?? "0.00")</td>
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

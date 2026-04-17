@@ -1,0 +1,66 @@
+@{
+    ViewData["Title"] = ViewBag.ReportTitle ?? "Company Outstanding Report";
+}
+
+<style>
+    @@media print {
+        .no-print { display: none !important; }
+        body { font-size: 11px; }
+        .table { font-size: 10px; }
+    }
+</style>
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <div><a href="/Report/Index" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Reports</a></div>
+        <div><button onclick="window.print()" class="btn btn-primary btn-sm no-print"><i class="fas fa-print me-1"></i> Print</button></div>
+    </div>
+    <div class="text-center mb-4">
+        <h4 class="fw-bold text-primary">@ViewBag.ReportTitle</h4>
+        <p class="text-muted">
+            <strong>Date Range:</strong> @Convert.ToDateTime(ViewBag.StartDate).ToString("dd-MMM-yyyy")
+            <span class="mx-2">to</span> @Convert.ToDateTime(ViewBag.EndDate).ToString("dd-MMM-yyyy")
+        </p>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm table-striped">
+            <thead class="table-dark">
+                <tr class="text-center text-nowrap">
+                    <th>#</th><th>Company Name</th><th>Total OP O/S OPD</th>
+                    <th>Total IP O/S IPD</th><th>Total IP O/S DIS</th>
+                    <th>Total IP O/S REC</th><th>Total OP O/S REC</th><th>Days Reported</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int sno = 1; }
+                @foreach (var item in ViewBag.CompanyData)
+                {
+                    <tr class="text-end text-nowrap">
+                        <td class="text-center">@sno</td>
+                        <td class="text-start fw-semibold">@item.CompanyName</td>
+                        <td>@item.TotalOPOutstandingOPD.ToString("#,##0.00")</td>
+                        <td>@item.TotalIPOutstandingIPD.ToString("#,##0.00")</td>
+                        <td>@item.TotalIPOutstandingDIS.ToString("#,##0.00")</td>
+                        <td>@item.TotalIPOutstandingREC.ToString("#,##0.00")</td>
+                        <td>@item.TotalOPOutstandingREC.ToString("#,##0.00")</td>
+                        <td class="text-center">@item.DaysReported</td>
+                    </tr>
+                    sno++;
+                }
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold bg-light text-end text-nowrap">
+                    <td colspan="2" class="text-center">Grand Total</td>
+                    <td>@ViewBag.Grand.TotalOPOutstandingOPD.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalIPOutstandingIPD.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalIPOutstandingDIS.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalIPOutstandingREC.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalOPOutstandingREC.ToString("#,##0.00")</td>
+                    <td class="text-center">@ViewBag.Grand.DaysReported</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <div class="text-center text-muted mt-3"><small>Report generated on @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</small></div>
+</div>

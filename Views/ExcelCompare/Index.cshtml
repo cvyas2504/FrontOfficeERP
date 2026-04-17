@@ -1,0 +1,439 @@
+@{
+    ViewData["Title"] = "Excel Compare & Merge";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<style>
+    .step-indicator{display:flex;justify-content:center;margin-bottom:30px;gap:0}
+    .step-item{display:flex;align-items:center;gap:8px;padding:10px 20px;border-radius:8px;font-weight:600;color:#6c757d;background:#f8f9fa;transition:all .3s}
+    .step-item.active{background:#0d6efd;color:#fff;box-shadow:0 2px 8px rgba(13,110,253,.3)}
+    .step-item.completed{background:#198754;color:#fff}
+    .step-item .step-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,.2);font-weight:700}
+    .step-connector{width:40px;height:2px;background:#dee2e6;align-self:center}
+    .step-connector.active{background:#0d6efd}
+    .step-connector.completed{background:#198754}
+
+    .upload-zone{border:3px dashed #ccc;border-radius:16px;padding:40px;text-align:center;cursor:pointer;transition:all .3s;background:#fafbfc;position:relative}
+    .upload-zone:hover{border-color:#0d6efd;background:#f0f6ff}
+    .upload-zone.drag-over{border-color:#0d6efd;background:#e7f1ff;transform:scale(1.02)}
+    .upload-zone.has-file{border-color:#198754;background:#f0fff4}
+    .upload-zone .upload-icon{font-size:48px;color:#6c757d;margin-bottom:12px}
+    .upload-zone.has-file .upload-icon{color:#198754}
+    .upload-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+    .file-info{margin-top:12px;padding:10px 16px;background:#e7f5ff;border-radius:8px;display:none;font-size:14px}
+    .file-info.visible{display:block}
+    .file-info .file-name{font-weight:700;color:#0d6efd}
+
+    .column-list{max-height:300px;overflow-y:auto;border:1px solid #dee2e6;border-radius:8px;padding:8px}
+    .column-item{padding:8px 12px;margin-bottom:4px;border-radius:6px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:8px;font-size:14px}
+    .column-item:hover{background:#e7f1ff}
+    .column-item.selected{background:#0d6efd;color:#fff;font-weight:600}
+    .column-item .column-radio{width:18px;height:18px;border-radius:50%;border:2px solid #ccc;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .column-item.selected .column-radio{border-color:#fff}
+    .column-item.selected .column-radio::after{content:'';width:8px;height:8px;border-radius:50%;background:#fff}
+
+    .btn-match{background:linear-gradient(135deg,#0d6efd,#6610f2);color:#fff;border:none;padding:14px 40px;font-size:18px;font-weight:700;border-radius:12px;cursor:pointer;transition:all .3s;display:inline-flex;align-items:center;gap:10px}
+    .btn-match:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(13,110,253,.4)}
+    .btn-match:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+
+    .result-card{border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(0,0,0,.1)}
+    .result-card .result-header{background:linear-gradient(135deg,#198754,#20c997);color:#fff;padding:24px;text-align:center}
+    .result-card .result-body{padding:24px;background:#fff}
+
+    .stat-box{text-align:center;padding:16px;border-radius:12px;background:#f8f9fa}
+    .stat-box .stat-number{font-size:32px;font-weight:800}
+    .stat-box .stat-label{font-size:13px;color:#6c757d;margin-top:4px}
+    .stat-box.matched .stat-number{color:#198754}
+    .stat-box.only1 .stat-number{color:#ffc107}
+    .stat-box.only2 .stat-number{color:#dc3545}
+
+    .auto-suggest{padding:8px 12px;background:#e7f5ff;border-radius:6px;font-size:13px;color:#0d6efd;margin-top:8px}
+
+    .loading-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;justify-content:center;align-items:center}
+    .loading-overlay.visible{display:flex}
+    .loading-box{background:#fff;padding:40px;border-radius:16px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+    .spinner{width:50px;height:50px;border:4px solid #f0f0f0;border-top-color:#0d6efd;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 16px}
+    @@keyframes spin{to{transform:rotate(360deg)}}
+
+    .btn-download{background:linear-gradient(135deg,#198754,#20c997);color:#fff;border:none;padding:14px 32px;font-size:16px;font-weight:700;border-radius:12px;cursor:pointer;transition:all .3s;text-decoration:none;display:inline-flex;align-items:center;gap:10px}
+    .btn-download:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(25,135,84,.4);color:#fff}
+
+    .btn-reset{background:#6c757d;color:#fff;border:none;padding:14px 32px;font-size:16px;font-weight:700;border-radius:12px;cursor:pointer;transition:all .3s;display:inline-flex;align-items:center;gap:10px}
+    .btn-reset:hover{background:#5a6268}
+
+    .badge-info{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;font-weight:600}
+    .badge-green{background:#d1e7dd;color:#0f5132}
+    .badge-yellow{background:#fff3cd;color:#664d03}
+    .badge-pink{background:#f8d7da;color:#842029}
+</style>
+
+<div class="container-fluid py-4">
+    <div class="step-indicator">
+        <div class="step-item active" id="step1Ind"><span class="step-num">1</span><span>Upload Files</span></div>
+        <div class="step-connector" id="conn1"></div>
+        <div class="step-item" id="step2Ind"><span class="step-num">2</span><span>Select Reference</span></div>
+        <div class="step-connector" id="conn2"></div>
+        <div class="step-item" id="step3Ind"><span class="step-num">3</span><span>Match & Download</span></div>
+    </div>
+
+    <!-- STEP 1 -->
+    <div id="step1">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <h5 class="mb-3"><i class="bi bi-file-earmark-excel me-2"></i>File 1</h5>
+                <div class="upload-zone" id="dz1">
+                    <input type="file" id="f1" accept=".xlsx,.xls" />
+                    <div class="upload-icon">&#128196;</div>
+                    <p class="mb-1 fw-bold">Drop File 1 here or click to browse</p>
+                    <small class="text-muted">Supports .xlsx, .xls</small>
+                    <div class="file-info" id="fi1">
+                        <i class="bi bi-check-circle-fill text-success me-2"></i>
+                        <span class="file-name" id="fn1"></span>
+                        <br><small class="text-muted" id="fr1"></small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <h5 class="mb-3"><i class="bi bi-file-earmark-excel me-2"></i>File 2</h5>
+                <div class="upload-zone" id="dz2">
+                    <input type="file" id="f2" accept=".xlsx,.xls" />
+                    <div class="upload-icon">&#128196;</div>
+                    <p class="mb-1 fw-bold">Drop File 2 here or click to browse</p>
+                    <small class="text-muted">Supports .xlsx, .xls</small>
+                    <div class="file-info" id="fi2">
+                        <i class="bi bi-check-circle-fill text-success me-2"></i>
+                        <span class="file-name" id="fn2"></span>
+                        <br><small class="text-muted" id="fr2"></small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="text-center mt-4">
+            <button class="btn btn-primary btn-lg" id="btnNext" disabled onclick="goToStep2()">
+                Next: Select Reference Column <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div id="step2" style="display:none">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <strong id="s2n1">File 1</strong>
+                        <span class="badge bg-light text-primary ms-2" id="s2c1"></span>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-2">Select the <strong>reference column</strong> to match rows:</p>
+                        <div class="column-list" id="cl1"></div>
+                        <div class="mt-2">
+                            <input type="text" class="form-control form-control-sm" id="sc1" placeholder="Search columns..." oninput="filterCols('1')">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header bg-warning text-dark">
+                        <strong id="s2n2">File 2</strong>
+                        <span class="badge bg-light text-dark ms-2" id="s2c2"></span>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-2">Select the <strong>reference column</strong> to match rows:</p>
+                        <div class="column-list" id="cl2"></div>
+                        <div class="mt-2">
+                            <input type="text" class="form-control form-control-sm" id="sc2" placeholder="Search columns..." oninput="filterCols('2')">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="suggest" style="display:none" class="mt-3 text-center">
+            <div class="auto-suggest"><i class="bi bi-lightbulb me-1"></i><span id="suggestTxt"></span></div>
+        </div>
+
+        <div id="preview" style="display:none" class="mt-4">
+            <div class="card">
+                <div class="card-header bg-light"><strong>Match Preview</strong></div>
+                <div class="card-body" id="previewBody"></div>
+            </div>
+        </div>
+
+        <div class="text-center mt-4">
+            <button class="btn btn-secondary btn-lg me-3" onclick="backToStep1()"><i class="bi bi-arrow-left me-1"></i> Back</button>
+            <button class="btn-match" id="btnMatch" disabled onclick="doMatch()"><i class="bi bi-diagram-3"></i> Match & Merge</button>
+        </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div id="step3" style="display:none">
+        <div class="result-card">
+            <div class="result-header">
+                <h3 class="mb-0"><i class="bi bi-check-circle me-2"></i>Merge Complete!</h3>
+                <p class="mb-0 mt-2 small opacity-75" id="resMsg"></p>
+            </div>
+            <div class="result-body">
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4"><div class="stat-box matched"><div class="stat-number" id="stM">0</div><div class="stat-label">Matched Rows</div></div></div>
+                    <div class="col-md-4"><div class="stat-box only1"><div class="stat-number" id="st1">0</div><div class="stat-label">Only in File 1</div></div></div>
+                    <div class="col-md-4"><div class="stat-box only2"><div class="stat-number" id="st2">0</div><div class="stat-label">Only in File 2</div></div></div>
+                </div>
+                <div class="d-flex gap-3 justify-content-center mb-4">
+                    <span class="badge-info badge-green">&#9632; Matched</span>
+                    <span class="badge-info badge-yellow">&#9632; Only in File 1</span>
+                    <span class="badge-info badge-pink">&#9632; Only in File 2</span>
+                </div>
+                <div class="text-center mt-4">
+                    <a href="#" class="btn-download" id="btnDL"><i class="bi bi-download"></i> Download Merged File</a>
+                    <button class="btn-reset ms-3" onclick="resetAll()"><i class="bi bi-arrow-repeat"></i> Start Over</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="loading-overlay" id="loadOv">
+    <div class="loading-box">
+        <div class="spinner"></div>
+        <h5 id="loadTxt">Processing...</h5>
+        <p class="text-muted small" id="loadSub">Please wait</p>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    var baseUrl = '/frontofficeerp';
+    var token = '';
+    var refCol1 = '';
+    var refCol2 = '';
+    var hdrs1 = [];
+    var hdrs2 = [];
+    var upFile1 = null;
+    var upFile2 = null;
+    var resultFile = '';
+
+    // File upload setup
+    ['f1','f2'].forEach(function(id, idx) {
+        var n = idx + 1;
+        var inp = document.getElementById(id);
+        var dz = document.getElementById('dz' + n);
+
+        inp.addEventListener('change', function() {
+            if (this.files.length > 0) fileSelected(n, this.files[0]);
+        });
+        dz.addEventListener('dragover', function(e) { e.preventDefault(); dz.classList.add('drag-over'); });
+        dz.addEventListener('dragleave', function() { dz.classList.remove('drag-over'); });
+        dz.addEventListener('drop', function(e) {
+            e.preventDefault(); dz.classList.remove('drag-over');
+            if (e.dataTransfer.files.length > 0) {
+                inp.files = e.dataTransfer.files;
+                fileSelected(n, e.dataTransfer.files[0]);
+            }
+        });
+    });
+
+    function fileSelected(n, file) {
+        document.getElementById('fn' + n).textContent = file.name;
+        document.getElementById('fi' + n).classList.add('visible');
+        document.getElementById('dz' + n).classList.add('has-file');
+        if (n === 1) upFile1 = file; else upFile2 = file;
+        document.getElementById('btnNext').disabled = !(upFile1 && upFile2);
+    }
+
+    // Step 1 -> 2
+    function goToStep2() {
+        showLoad('Reading Files...', 'Extracting column headers');
+        var fd = new FormData();
+        fd.append('file1', upFile1);
+        fd.append('file2', upFile2);
+
+        fetch(baseUrl + '/ExcelCompare/UploadFiles', { method: 'POST', body: fd })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            hideLoad();
+            if (d.success) {
+                token = d.token;
+                hdrs1 = d.headers1;
+                hdrs2 = d.headers2;
+                document.getElementById('fr1').textContent = d.rowCount1 + ' data rows';
+                document.getElementById('fr2').textContent = d.rowCount2 + ' data rows';
+                document.getElementById('fn1').textContent = d.file1Name;
+                document.getElementById('fn2').textContent = d.file2Name;
+                showStep2(d.file1Name, d.file2Name);
+            } else {
+                alert('Error: ' + d.message);
+            }
+        })
+        .catch(function(e) { hideLoad(); alert('Upload error: ' + e); });
+    }
+
+    function showStep2(n1, n2) {
+        document.getElementById('step1').style.display = 'none';
+        document.getElementById('step2').style.display = 'block';
+        setStep(2);
+        document.getElementById('s2n1').textContent = n1;
+        document.getElementById('s2n2').textContent = n2;
+        document.getElementById('s2c1').textContent = hdrs1.length + ' columns';
+        document.getElementById('s2c2').textContent = hdrs2.length + ' columns';
+        renderCols('cl1', hdrs1, '1');
+        renderCols('cl2', hdrs2, '2');
+        doSuggest();
+    }
+
+    function backToStep1() {
+        document.getElementById('step1').style.display = 'block';
+        document.getElementById('step2').style.display = 'none';
+        setStep(1);
+    }
+
+    function renderCols(cid, hdrs, n) {
+        var el = document.getElementById(cid);
+        el.innerHTML = '';
+        hdrs.forEach(function(h) {
+            var d = document.createElement('div');
+            d.className = 'column-item';
+            d.dataset.v = h;
+            d.innerHTML = '<div class="column-radio"></div><span>' + esc(h) + '</span>';
+            d.addEventListener('click', function() {
+                el.querySelectorAll('.column-item').forEach(function(x) { x.classList.remove('selected'); });
+                this.classList.add('selected');
+                if (n === '1') refCol1 = h; else refCol2 = h;
+                document.getElementById('btnMatch').disabled = !(refCol1 && refCol2);
+                doPreview();
+            });
+            el.appendChild(d);
+        });
+    }
+
+    function filterCols(n) {
+        var q = document.getElementById('sc' + n).value.toLowerCase();
+        document.getElementById('cl' + n).querySelectorAll('.column-item').forEach(function(x) {
+            x.style.display = x.dataset.v.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+        });
+    }
+
+    function doSuggest() {
+        var common = hdrs1.filter(function(h) { return hdrs2.indexOf(h) !== -1; });
+        var el = document.getElementById('suggest');
+        el.style.display = 'block';
+        document.getElementById('suggestTxt').textContent = common.length > 0
+            ? 'Common columns: ' + common.join(', ') + ' — use one as reference.'
+            : 'No common columns found. Select columns with matching values in both files.';
+    }
+
+    function doPreview() {
+        if (!refCol1 || !refCol2 || !token) return;
+        showLoad('Checking matches...', 'Comparing reference values');
+
+        var params = 'token=' + enc(token) + '&refColumn1=' + enc(refCol1) + '&refColumn2=' + enc(refCol2);
+        fetch(baseUrl + '/ExcelCompare/GetPreview?' + params, { method: 'POST' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            hideLoad();
+            if (d.success) {
+                var h = '<div class="row"><div class="col-md-6"><h6>' + esc(refCol1) + ' samples (File 1):</h6><ul class="list-group">';
+                d.sampleValues1.forEach(function(v) {
+                    h += '<li class="list-group-item">' + (d.commonSamples.indexOf(v) !== -1 ? '<i class="bi bi-check-circle-fill text-success me-1"></i>' : '<i class="bi bi-dash-circle text-muted me-1"></i>') + esc(v) + '</li>';
+                });
+                h += '</ul></div><div class="col-md-6"><h6>' + esc(refCol2) + ' samples (File 2):</h6><ul class="list-group">';
+                d.sampleValues2.forEach(function(v) {
+                    h += '<li class="list-group-item">' + (d.commonSamples.indexOf(v) !== -1 ? '<i class="bi bi-check-circle-fill text-success me-1"></i>' : '<i class="bi bi-dash-circle text-muted me-1"></i>') + esc(v) + '</li>';
+                });
+                h += '</ul></div></div>';
+                if (d.sampleMatchCount > 0)
+                    h += '<div class="alert alert-success mt-2"><i class="bi bi-check-circle me-1"></i><strong>' + d.sampleMatchCount + '</strong> matching values found!</div>';
+                else
+                    h += '<div class="alert alert-warning mt-2"><i class="bi bi-exclamation-triangle me-1"></i>No matches found. Check your reference columns.</div>';
+                document.getElementById('previewBody').innerHTML = h;
+                document.getElementById('preview').style.display = 'block';
+            }
+        })
+        .catch(function(e) { hideLoad(); });
+    }
+
+    // Match & Merge
+    function doMatch() {
+        if (!refCol1 || !refCol2 || !token) return;
+        showLoad('Matching & Merging...', 'Generating merged Excel file');
+
+        var fd = new FormData();
+        fd.append('token', token);
+        fd.append('refColumn1', refCol1);
+        fd.append('refColumn2', refCol2);
+
+        fetch(baseUrl + '/ExcelCompare/MatchAndMerge', { method: 'POST', body: fd })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            hideLoad();
+            if (d.success) {
+                resultFile = d.resultFile;
+                document.getElementById('step1').style.display = 'none';
+                document.getElementById('step2').style.display = 'none';
+                document.getElementById('step3').style.display = 'block';
+                setStep(3);
+                document.getElementById('resMsg').textContent = d.message;
+                document.getElementById('stM').textContent = d.matchedCount;
+                document.getElementById('st1').textContent = d.onlyInFile1;
+                document.getElementById('st2').textContent = d.onlyInFile2;
+                // Build download URL with token and result filename
+                var dlUrl = baseUrl + '/ExcelCompare/DownloadResult?token=' + enc(token) + '&file=' + enc(resultFile);
+                document.getElementById('btnDL').href = dlUrl;
+                document.getElementById('btnDL').onclick = function(e) {
+                    e.preventDefault();
+                    window.location.href = dlUrl;
+                };
+            } else {
+                alert('Error: ' + d.message);
+            }
+        })
+        .catch(function(e) { hideLoad(); alert('Merge error: ' + e); });
+    }
+
+    function resetAll() {
+        token = ''; refCol1 = ''; refCol2 = ''; hdrs1 = []; hdrs2 = []; upFile1 = null; upFile2 = null; resultFile = '';
+        document.getElementById('f1').value = '';
+        document.getElementById('f2').value = '';
+        document.getElementById('fi1').classList.remove('visible');
+        document.getElementById('fi2').classList.remove('visible');
+        document.getElementById('dz1').classList.remove('has-file');
+        document.getElementById('dz2').classList.remove('has-file');
+        document.getElementById('btnNext').disabled = true;
+        document.getElementById('btnMatch').disabled = true;
+        document.getElementById('preview').style.display = 'none';
+        document.getElementById('sc1').value = '';
+        document.getElementById('sc2').value = '';
+        document.getElementById('step1').style.display = 'block';
+        document.getElementById('step2').style.display = 'none';
+        document.getElementById('step3').style.display = 'none';
+        setStep(1);
+    }
+
+    function setStep(s) {
+        for (var i = 1; i <= 3; i++) {
+            var e = document.getElementById('step' + i + 'Ind');
+            e.classList.remove('active', 'completed');
+            if (i < s) e.classList.add('completed');
+            else if (i === s) e.classList.add('active');
+        }
+        for (var i = 1; i <= 2; i++) {
+            var c = document.getElementById('conn' + i);
+            c.classList.remove('active', 'completed');
+            if (i < s) c.classList.add('completed');
+            else if (i === s) c.classList.add('active');
+        }
+    }
+
+    function showLoad(t, s) {
+        document.getElementById('loadTxt').textContent = t || 'Processing...';
+        document.getElementById('loadSub').textContent = s || 'Please wait';
+        document.getElementById('loadOv').classList.add('visible');
+    }
+    function hideLoad() { document.getElementById('loadOv').classList.remove('visible'); }
+
+    function enc(s) { return encodeURIComponent(s); }
+    function esc(t) { var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+</script>
+}

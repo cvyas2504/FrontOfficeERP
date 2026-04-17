@@ -1,0 +1,74 @@
+@{
+    ViewData["Title"] = ViewBag.ReportTitle ?? "Cash Center Report";
+}
+
+<style>
+    @@media print {
+        .no-print { display: none !important; }
+        body { font-size: 11px; }
+        .table { font-size: 10px; }
+    }
+</style>
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <div><a href="/Report/Index" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Reports</a></div>
+        <div><button onclick="window.print()" class="btn btn-primary btn-sm no-print"><i class="fas fa-print me-1"></i> Print</button></div>
+    </div>
+    <div class="text-center mb-4">
+        <h4 class="fw-bold text-primary">@ViewBag.ReportTitle</h4>
+        <p class="text-muted">
+            <strong>Date Range:</strong> @Convert.ToDateTime(ViewBag.StartDate).ToString("dd-MMM-yyyy")
+            <span class="mx-2">to</span> @Convert.ToDateTime(ViewBag.EndDate).ToString("dd-MMM-yyyy")
+        </p>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm table-striped">
+            <thead class="table-dark">
+                <tr class="text-center text-nowrap">
+                    <th>#</th><th>Date</th><th>Staff Count</th><th>Total OPD Cash</th>
+                    <th>Total IPD Cash</th><th>Total Cash</th><th>Total Card</th>
+                    <th>Total Cheque</th><th>Total Paytm</th><th>Total Transfer A/C</th>
+                    <th>Total Transfer HO</th><th class="bg-primary">Grand Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{ int sno = 1; }
+                @foreach (var item in ViewBag.Summary)
+                {
+                    <tr class="text-end text-nowrap">
+                        <td class="text-center">@sno</td>
+                        <td class="text-start">@Convert.ToDateTime(item.Date).ToString("dd-MMM-yyyy")</td>
+                        <td class="text-center">@item.StaffCount</td>
+                        <td>@item.TotalOPDCash.ToString("#,##0.00")</td>
+                        <td>@item.TotalIPDCash.ToString("#,##0.00")</td>
+                        <td class="fw-semibold">@item.TotalCash.ToString("#,##0.00")</td>
+                        <td>@item.TotalCard.ToString("#,##0.00")</td>
+                        <td>@item.TotalCheque.ToString("#,##0.00")</td>
+                        <td>@item.TotalPaytm.ToString("#,##0.00")</td>
+                        <td>@item.TotalTransferAC.ToString("#,##0.00")</td>
+                        <td>@item.TotalTransferHO.ToString("#,##0.00")</td>
+                        <td class="fw-bold bg-primary bg-opacity-10">@item.GrandTotal.ToString("#,##0.00")</td>
+                    </tr>
+                    sno++;
+                }
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold bg-light text-end text-nowrap">
+                    <td colspan="2" class="text-center">Grand Total</td>
+                    <td class="text-center">@ViewBag.Grand.StaffCount</td>
+                    <td>@ViewBag.Grand.TotalOPDCash.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalIPDCash.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalCash.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalCard.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalCheque.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalPaytm.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalTransferAC.ToString("#,##0.00")</td>
+                    <td>@ViewBag.Grand.TotalTransferHO.ToString("#,##0.00")</td>
+                    <td class="bg-primary bg-opacity-10">@ViewBag.Grand.GrandTotal.ToString("#,##0.00")</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    <div class="text-center text-muted mt-3"><small>Report generated on @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</small></div>
+</div>

@@ -1,0 +1,202 @@
+@{
+    ViewData["Title"] = "PDF Editor";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="fas fa-file-pdf me-2"></i>PDF Editor</h3>
+</div>
+
+<div class="row">
+    <!-- Upload & Edit Section -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-danger text-white">
+                <i class="fas fa-upload me-2"></i>Upload PDF
+            </div>
+            <div class="card-body">
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label class="form-label">Select PDF File</label>
+                        <input type="file" class="form-control" id="pdfFile" name="file" accept=".pdf" required />
+                    </div>
+                    <button type="submit" class="btn btn-danger w-100" id="btnUpload">
+                        <i class="fas fa-cloud-upload-alt me-2"></i>Upload PDF
+                    </button>
+                </form>
+
+                <div id="uploadedInfo" class="mt-3" style="display:none;">
+                    <div class="alert alert-success mb-0">
+                        <i class="fas fa-check-circle me-2"></i>PDF uploaded successfully!
+                        <br /><a id="pdfLink" href="#" target="_blank" class="btn btn-sm btn-outline-primary mt-2">
+                        <i class="fas fa-eye me-1"></i>View PDF
+                    </a>
+                </div>
+            </div>
+
+            <hr />
+            <h5 class="mb-3"><i class="fas fa-exchange-alt me-2"></i>Convert PDF</h5>
+            <div class="d-flex gap-2 flex-wrap">
+                <button class="btn btn-success" onclick="convertToExcel()" id="btnToExcel" disabled>
+                    <i class="fas fa-file-excel me-2"></i><span id="btnToExcelText">Convert to Excel</span>
+                </button>
+                <button class="btn btn-primary" onclick="convertToWord()" id="btnToWord" disabled>
+                    <i class="fas fa-file-word me-2"></i><span id="btnToWordText">Convert to Word</span>
+                </button>
+            </div>
+
+            <!-- Conversion result -->
+            <div id="conversionResult" style="display:none;" class="mt-3"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Merge Section -->
+<div class="col-lg-6 mb-4">
+    <div class="card shadow-sm h-100">
+        <div class="card-header bg-warning text-dark">
+            <i class="fas fa-object-group me-2"></i>Merge PDF Files
+        </div>
+        <div class="card-body">
+            <form id="mergeForm" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="form-label">Select Multiple PDF Files</label>
+                    <input type="file" class="form-control" id="mergeFiles" name="files" accept=".pdf" multiple required />
+                    <small class="text-muted">Select 2 or more PDF files to merge</small>
+                </div>
+                <button type="submit" class="btn btn-warning w-100" id="btnMerge">
+                    <i class="fas fa-compress-arrows-alt me-2"></i>Merge PDFs
+                </button>
+            </form>
+            <div id="mergeResult" style="display:none;" class="mt-3"></div>
+        </div>
+    </div>
+</div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentPdfPath = '';
+
+        $('#uploadForm').submit(async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnUpload');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Uploading...';
+
+            const formData = new FormData(this);
+            try {
+                const res = await fetch(baseUrl+'/PdfEditor/UploadPdf', { method: 'POST', body: formData });
+                const result = await res.json();
+                if (result.success) {
+                    currentPdfPath = result.filePath;
+                    document.getElementById('pdfLink').href = result.filePath;
+                    document.getElementById('uploadedInfo').style.display = 'block';
+                    document.getElementById('btnToExcel').disabled = false;
+                    document.getElementById('btnToWord').disabled = false;
+                    document.getElementById('conversionResult').style.display = 'none';
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (err) {
+                alert('Upload failed: ' + err.message);
+            }
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-cloud-upload-alt me-2"></i>Upload PDF';
+        });
+
+        async function convertToExcel() {
+            if (!currentPdfPath) return;
+            const btn = document.getElementById('btnToExcel');
+            const btnText = document.getElementById('btnToExcelText');
+            btn.disabled = true;
+            btnText.textContent = 'Converting...';
+
+            try {
+                const res = await fetch(baseUrl+'/PdfEditor/ConvertToExcel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'pdfFilePath=' + encodeURIComponent(currentPdfPath)
+                });
+                const result = await res.json();
+                if (result.success) {
+                    document.getElementById('conversionResult').innerHTML =
+                        '<div class="alert alert-success">' +
+                        '<i class="fas fa-check-circle me-2"></i>Converted to Excel successfully!' +
+                        '<br><small class="text-muted">' + (result.rowCount || 0) + ' rows × ' + (result.colCount || 1) + ' columns extracted</small>' +
+                        '<br><a href="' + result.filePath + '" target="_blank" class="btn btn-sm btn-outline-success mt-2">' +
+                        '<i class="fas fa-download me-1"></i>Download Excel File</a></div>';
+                    document.getElementById('conversionResult').style.display = 'block';
+                } else {
+                    document.getElementById('conversionResult').innerHTML =
+                        '<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2"></i>' + (result.message || 'Conversion failed') + '</div>';
+                    document.getElementById('conversionResult').style.display = 'block';
+                }
+            } catch (err) {
+                alert('Conversion failed: ' + err.message);
+            }
+            btn.disabled = false;
+            btnText.textContent = 'Convert to Excel';
+        }
+
+        async function convertToWord() {
+            if (!currentPdfPath) return;
+            const btn = document.getElementById('btnToWord');
+            const btnText = document.getElementById('btnToWordText');
+            btn.disabled = true;
+            btnText.textContent = 'Converting...';
+
+            try {
+                const res = await fetch(baseUrl+'/PdfEditor/ConvertToWord', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: 'pdfFilePath=' + encodeURIComponent(currentPdfPath)
+                });
+                const result = await res.json();
+                if (result.success) {
+                    // .docx is binary - use download link instead of window.open
+                    document.getElementById('conversionResult').innerHTML =
+                        '<div class="alert alert-success">' +
+                        '<i class="fas fa-check-circle me-2"></i>Converted to Word (.docx) successfully!' +
+                        '<br><small class="text-muted">' + (result.rowCount || 0) + ' lines extracted</small>' +
+                        '<br><a href="' + result.filePath + '" download class="btn btn-sm btn-outline-primary mt-2">' +
+                        '<i class="fas fa-download me-1"></i>Download Word File</a></div>';
+                    document.getElementById('conversionResult').style.display = 'block';
+                } else {
+                    document.getElementById('conversionResult').innerHTML =
+                        '<div class="alert alert-warning"><i class="fas fa-exclamation-triangle me-2"></i>' + (result.message || 'Conversion failed') + '</div>';
+                    document.getElementById('conversionResult').style.display = 'block';
+                }
+            } catch (err) {
+                alert('Conversion failed: ' + err.message);
+            }
+            btn.disabled = false;
+            btnText.textContent = 'Convert to Word';
+        }
+
+        $('#mergeForm').submit(async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnMerge');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Merging...';
+
+            const formData = new FormData(this);
+            try {
+                const res = await fetch(baseUrl+'/PdfEditor/MergePdfs', { method: 'POST', body: formData });
+                const result = await res.json();
+                if (result.success) {
+                    document.getElementById('mergeResult').innerHTML =
+                        '<div class="alert alert-success"><i class="fas fa-check-circle me-2"></i>PDFs merged successfully!<br>' +
+                        '<a href="' + result.filePath + '" target="_blank" class="btn btn-sm btn-outline-primary mt-2">' +
+                        '<i class="fas fa-download me-1"></i>Download Merged PDF</a></div>';
+                    document.getElementById('mergeResult').style.display = 'block';
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (err) {
+                alert('Merge failed: ' + err.message);
+            }
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-compress-arrows-alt me-2"></i>Merge PDFs';
+        });
+    </script>
+}

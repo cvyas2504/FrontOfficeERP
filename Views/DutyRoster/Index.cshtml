@@ -1,0 +1,368 @@
+@{
+    ViewData["Title"] = "Duty Roster";
+    var employees = ViewBag.Employees as List<Employee>;
+    var rosters = ViewBag.Rosters as List<DutyRoster>;
+    var days = ViewBag.Days as List<DateTime>;
+    var shifts = ViewBag.Shifts as List<DutyShift>;
+    var month = ViewBag.Month;
+    var year = ViewBag.Year;
+    var monthName = ViewBag.MonthName;
+    var dayNames = new[] { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
+}
+
+<!-- Print Header - only visible when printing -->
+<div class="print-only print-header">
+    <h2>Duty Roster Month Of @monthName</h2>
+</div>
+
+<div class="no-print d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h3><i class="fas fa-calendar-alt me-2"></i>Duty Roster - @monthName</h3>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="@Url.Action("ExportExcel","DutyRoster",new{month,year})" class="btn btn-success"><i class="fas fa-file-excel me-2"></i>Export Excel</a>
+        <a href="@Url.Action("ExportPdf","DutyRoster",new{month,year})" class="btn btn-danger"><i class="fas fa-file-pdf me-2"></i>Export PDF</a>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#generateModal"><i class="fas fa-magic me-2"></i>Generate Roster</button>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show no-print"><i class="fas fa-check-circle me-2"></i>@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+
+<!-- Month Navigator -->
+<div class="card shadow-sm mb-3 no-print">
+    <div class="card-body p-2 d-flex justify-content-center align-items-center gap-3">
+        <a href="@Url.Action("Index","DutyRoster",new{month=month==1?12:month-1,year=month==1?year-1:year})" class="btn btn-outline-primary btn-sm">
+            <i class="fas fa-chevron-left"></i> Previous
+        </a>
+        <span class="fw-bold fs-5 text-primary">@monthName</span>
+        <a href="@Url.Action("Index","DutyRoster",new{month=month==12?1:month+1,year=month==12?year+1:year})" class="btn btn-outline-primary btn-sm">
+            Next <i class="fas fa-chevron-right"></i>
+        </a>
+        <button class="btn btn-outline-dark btn-sm ms-3" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button>
+    </div>
+</div>
+
+<!-- Roster Grid -->
+<div class="card shadow-sm print-card">
+    <!-- Screen-only title inside card -->
+    <div class="card-header bg-primary text-white no-print">
+        <h5 class="mb-0"><i class="fas fa-calendar-alt me-2"></i>Duty Roster - @monthName</h5>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive roster-table-wrap">
+            <table class="table table-bordered table-sm mb-0 roster-table">
+                <thead>
+                    <tr class="table-dark text-center">
+                        <th class="emp-col">EMPLOYEE</th>
+                        @foreach (var day in days)
+                        {
+                            <th class="day-col text-center">@dayNames[(int)day.DayOfWeek]<br /><span class="date-num">@day.Day</span></th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (employees != null)
+                    {
+                        foreach (var emp in employees)
+                        {
+                            <tr>
+                                <td class="fw-bold bg-light emp-col">@emp.FullName.ToUpper()</td>
+                                @foreach (var day in days)
+                                {
+                                    var roster = rosters?.FirstOrDefault(r => r.EmployeeId == emp.Id && r.RosterDate.Date == day.Date);
+                                    var bgColor = roster?.Status switch { "Off" => "cell-off", "Leave" => "cell-leave", _ => "" };
+                                    var displayText = roster?.Status switch { "Off" => "OFF", "Leave" => "L", _ => roster?.DutyShift?.DisplayText ?? "" };
+
+                                    <td class="text-center @bgColor roster-cell" style="cursor:pointer; padding:3px 4px;"
+                                        data-employee="@emp.Id" data-date="@day.ToString("yyyy-MM-dd")" data-roster-id="@(roster?.Id ?? 0)"
+                                        onclick="openRosterEditor(this)">
+                                        @displayText
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Print Footer -->
+<div class="print-only print-footer">
+    <span>Developed by <strong>Chetan</strong> | FrontOffice ERP | Generated: @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</span>
+</div>
+
+<!-- Generate Roster Modal -->
+<div class="modal fade no-print" id="generateModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-magic me-2"></i>Bulk Generate Roster</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="generateForm" method="post" action="@Url.Action("BulkGenerate","DutyRoster")">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Default Shift</label>
+                        <select class="form-select" name="defaultShiftId" required>
+                            @if (shifts != null)
+                            {
+                                foreach (var sh in shifts)
+                                {
+                                    <option value="@sh.Id">@sh.ShiftName (@sh.DisplayText)</option>
+                                }
+                            }
+                        </select>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3"><label class="form-label">Start Date</label><input type="date" class="form-control" name="startDate" value="@ViewBag.StartDate.ToString("yyyy-MM-dd")" required /></div>
+                        <div class="col-md-6 mb-3"><label class="form-label">End Date</label><input type="date" class="form-control" name="endDate" value="@ViewBag.EndDate.ToString("yyyy-MM-dd")" required /></div>
+                    </div>
+                    <div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>Sundays will be set as OFF by default. Existing entries will not be overwritten.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Generate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Roster Cell Editor Modal -->
+<div class="modal fade no-print" id="rosterEditModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-edit me-2"></i>Edit Roster</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editEmployeeId" />
+                <input type="hidden" id="editDate" />
+                <p id="editInfo" class="fw-bold text-primary mb-3"></p>
+                <div class="mb-3">
+                    <label class="form-label">Shift</label>
+                    <select class="form-select" id="editShiftId">
+                        <option value="0">-- Select --</option>
+                        @if (shifts != null)
+                        {
+                            foreach (var sh in shifts)
+                            {
+                                <option value="@sh.Id">@sh.ShiftName (@sh.DisplayText)</option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select" id="editStatus">
+                        <option value="Working">Working</option>
+                        <option value="Off">OFF</option>
+                        <option value="Leave">Leave</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-primary" onclick="saveRosterEntry()"><i class="fas fa-save me-1"></i>Save</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    function openRosterEditor(cell) {
+        const empId = cell.dataset.employee;
+        const date = cell.dataset.date;
+        const currentText = cell.textContent.trim();
+        
+        document.getElementById('editEmployeeId').value = empId;
+        document.getElementById('editDate').value = date;
+        document.getElementById('editInfo').textContent = `Date: ${date} | Current: ${currentText}`;
+        
+        document.getElementById('editShiftId').value = '0';
+        document.getElementById('editStatus').value = 'Working';
+        
+        if (currentText === 'OFF') {
+            document.getElementById('editStatus').value = 'Off';
+        } else if (currentText === 'L') {
+            document.getElementById('editStatus').value = 'Leave';
+        }
+        
+        @if (shifts != null)
+        {
+            foreach (var sh in shifts)
+            {
+                <text>
+                if (currentText === '@sh.DisplayText'.toUpperCase()) {
+                    document.getElementById('editShiftId').value = '@sh.Id';
+                }
+                </text>
+            }
+        }
+        
+        new bootstrap.Modal(document.getElementById('rosterEditModal')).show();
+    }
+    
+    async function saveRosterEntry() {
+        const empId = document.getElementById('editEmployeeId').value;
+        const date = document.getElementById('editDate').value;
+        const shiftId = document.getElementById('editShiftId').value;
+        const status = document.getElementById('editStatus').value;
+        
+        const data = new URLSearchParams({ employeeId: empId, date, shiftId, status });
+        const response = await fetch(baseUrl+'/DutyRoster/SaveRosterEntry', { method: 'POST', body: data });
+        
+        if (response.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('rosterEditModal')).hide();
+            location.reload();
+        }
+    }
+</script>
+
+<style>
+    /* ========== SCREEN STYLES ========== */
+    .roster-table { font-size: 0.78rem; }
+    .roster-table .emp-col { min-width: 110px; position: sticky; left: 0; z-index: 2; }
+    .roster-table .day-col { min-width: 50px; }
+    .roster-table .day-col .date-num { font-weight: 700; font-size: 0.85rem; }
+    .roster-table .cell-off { background-color: #dee2e6 !important; color: #6c757d; font-weight: 600; }
+    .roster-table .cell-leave { background-color: #fff3cd !important; color: #856404; font-weight: 600; }
+    .roster-table td, .roster-table th { white-space: nowrap; }
+
+    /* ========== PRINT STYLES ========== */
+    @@media print {
+        @@page {
+            size: A4 landscape;
+            margin: 8mm 6mm;
+        }
+
+        /* Hide non-printable elements */
+        .no-print,
+        #sidebar-wrapper,
+        #page-content-wrapper > nav,
+        footer,
+        #chatWidget {
+            display: none !important;
+        }
+
+        /* Reset page layout for print */
+        body {
+            background: white !important;
+            margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        #page-content-wrapper {
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: auto !important;
+            display: block !important;
+        }
+
+        .container-fluid {
+            padding: 0 !important;
+            margin: 0 !important;
+            max-width: 100% !important;
+        }
+
+        /* Print-only header */
+        .print-only { display: block !important; }
+        .print-header {
+            text-align: center;
+            padding: 8px 0 10px 0;
+            border-bottom: 3px solid #1a237e;
+            margin-bottom: 10px;
+        }
+        .print-header h2 {
+            font-size: 16pt;
+            font-weight: 800;
+            color: #1a237e;
+            margin: 0;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        /* Card resets */
+        .print-card {
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+        }
+        .print-card .card-header {
+            display: none !important;
+        }
+        .print-card .card-body {
+            padding: 0 !important;
+        }
+
+        /* Table print styles */
+        .roster-table-wrap {
+            overflow: visible !important;
+        }
+        .roster-table {
+            font-size: 7pt !important;
+            width: 100% !important;
+            border-collapse: collapse !important;
+        }
+        .roster-table th,
+        .roster-table td {
+            border: 1px solid #333 !important;
+            padding: 2px 3px !important;
+            text-align: center !important;
+            line-height: 1.2 !important;
+            print-color-adjust: exact !important;
+            -webkit-print-color-adjust: exact !important;
+        }
+        .roster-table thead tr {
+            background-color: #333333 !important;
+            color: white !important;
+        }
+        .roster-table .emp-col {
+            position: static !important;
+            text-align: left !important;
+            font-weight: 700 !important;
+            font-size: 7.5pt !important;
+            min-width: 90px !important;
+            background-color: #f0f0f0 !important;
+        }
+        .roster-table .day-col {
+            font-size: 6.5pt !important;
+            min-width: 40px !important;
+        }
+        .roster-table .day-col .date-num {
+            font-size: 8pt !important;
+        }
+        .roster-table .cell-off {
+            background-color: #cccccc !important;
+            color: #555 !important;
+        }
+        .roster-table .cell-leave {
+            background-color: #ffe0b2 !important;
+            color: #333 !important;
+        }
+        .roster-table tbody tr:nth-child(even) .emp-col {
+            background-color: #e8e8e8 !important;
+        }
+
+        /* Disable cursor on cells */
+        .roster-cell { cursor: default !important; }
+
+        /* Print footer */
+        .print-footer {
+            text-align: center;
+            padding-top: 8px;
+            border-top: 1px solid #ccc;
+            margin-top: 8px;
+            font-size: 8pt;
+            color: #666;
+        }
+    }
+</style>
+}

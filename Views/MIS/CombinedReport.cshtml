@@ -1,0 +1,156 @@
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Combined Report";
+    var daySummary = ViewBag.DaySummary as IEnumerable<dynamic>;
+    var grand = ViewBag.Grand;
+    var staffSummary = ViewBag.StaffSummary as IEnumerable<dynamic>;
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="fas fa-chart-bar me-2"></i>Combined Report</h3>
+</div>
+
+<!-- Date Filter -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" class="row align-items-end">
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Start Date</label>
+                <input type="date" name="startDate" class="form-control" value="@ViewBag.StartDate">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">End Date</label>
+                <input type="date" name="endDate" class="form-control" value="@ViewBag.EndDate">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100"><i class="fas fa-search me-1"></i>Generate</button>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-success w-100" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@if (daySummary != null && daySummary.Any())
+{
+    <!-- Grand Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-2"><div class="card border-primary shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Grand Total</small><h5 class="text-primary mb-0">₹@(GetProp(grand, "Total"))</h5></div></div></div>
+        <div class="col-md-2"><div class="card border-success shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">OPD Cash</small><h5 class="text-success mb-0">₹@(GetProp(grand, "OpdCash"))</h5></div></div></div>
+        <div class="col-md-2"><div class="card border-info shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">IPD Cash</small><h5 class="text-info mb-0">₹@(GetProp(grand, "IpdCash"))</h5></div></div></div>
+        <div class="col-md-2"><div class="card border-warning shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Card/DC</small><h5 class="text-warning mb-0">₹@(GetProp(grand, "CardDC"))</h5></div></div></div>
+        <div class="col-md-2"><div class="card border-secondary shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Online</small><h5 class="text-secondary mb-0">₹@(((decimal)GetProp(grand, "Paytm") + (decimal)GetProp(grand, "TransferAC") + (decimal)GetProp(grand, "TransferHO")).ToString("N2"))</h5></div></div></div>
+        <div class="col-md-2"><div class="card border-danger shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Denom Total</small><h5 class="text-danger mb-0">₹@(GetProp(grand, "DenominationTotal"))</h5></div></div></div>
+    </div>
+
+    <!-- Day-wise Report -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white d-flex justify-content-between">
+            <span><i class="fas fa-table me-2"></i>Day-wise Collection</span>
+            <span class="badge bg-light text-dark">@(daySummary.Count()) Days</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-sm mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th><th>Staff</th>
+                            <th class="text-end">OPD Cash</th><th class="text-end">OPD Disc</th><th class="text-end">OPD Ref</th>
+                            <th class="text-end">IPD Cash</th><th class="text-end">IPD Disc</th><th class="text-end">IPD Ref</th>
+                            <th class="text-end">Cash</th><th class="text-end">Card/DC</th><th class="text-end">Online</th>
+                            <th class="text-end">Total</th><th class="text-end">Denom</th><th class="text-end">Diff</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in daySummary)
+                        {
+                            var online = (decimal)GetProp(d, "Paytm") + (decimal)GetProp(d, "TransferAC") + (decimal)GetProp(d, "TransferHO");
+                            var total = (decimal)GetProp(d, "Total");
+                            var denom = (decimal)GetProp(d, "DenominationTotal");
+                            var diff = total - denom;
+                            var diffClass = diff == 0 ? "text-success" : Math.Abs(diff) < 1 ? "text-warning" : "text-danger";
+                            var dateVal = (DateTime)GetProp(d, "Date");
+                            <tr>
+                                <td class="fw-bold">@dateVal.ToString("dd-MMM-yyyy")</td>
+                                <td>@GetProp(d, "StaffCount")</td>
+                                <td class="text-end">@(((decimal)GetProp(d, "OpdCash")).ToString("N2"))</td>
+                                <td class="text-end text-danger">@(((decimal)GetProp(d, "OpdDiscount")).ToString("N2"))</td>
+                                <td class="text-end text-danger">@(((decimal)GetProp(d, "OpdRefund")).ToString("N2"))</td>
+                                <td class="text-end">@(((decimal)GetProp(d, "IpdCash")).ToString("N2"))</td>
+                                <td class="text-end text-danger">@(((decimal)GetProp(d, "IpdDiscount")).ToString("N2"))</td>
+                                <td class="text-end text-danger">@(((decimal)GetProp(d, "IpdRefund")).ToString("N2"))</td>
+                                <td class="text-end">@(((decimal)GetProp(d, "Cash")).ToString("N2"))</td>
+                                <td class="text-end">@(((decimal)GetProp(d, "CardDC")).ToString("N2"))</td>
+                                <td class="text-end">@online.ToString("N2")</td>
+                                <td class="text-end fw-bold">@total.ToString("N2")</td>
+                                <td class="text-end">@denom.ToString("N2")</td>
+                                <td class="text-end fw-bold @diffClass">@diff.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-dark">
+                        <tr>
+                            <td class="fw-bold">GRAND</td><td></td>
+                            <td class="text-end fw-bold">@(((decimal)GetProp(grand, "OpdCash")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "OpdDiscount")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "OpdRefund")).ToString("N2"))</td>
+                            <td class="text-end fw-bold">@(((decimal)GetProp(grand, "IpdCash")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "IpdDiscount")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "IpdRefund")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "Cash")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "CardDC")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "Paytm") + (decimal)GetProp(grand, "TransferAC") + (decimal)GetProp(grand, "TransferHO")).ToString("N2"))</td>
+                            <td class="text-end fw-bold">@(((decimal)GetProp(grand, "Total")).ToString("N2"))</td>
+                            <td class="text-end">@(((decimal)GetProp(grand, "DenominationTotal")).ToString("N2"))</td>
+                            <td class="text-end fw-bold">@( (((decimal)GetProp(grand, "Total")) - ((decimal)GetProp(grand, "DenominationTotal"))).ToString("N2"))</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Staff-wise Report -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-success text-white"><i class="fas fa-users me-2"></i>Staff-wise Collection</div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-sm mb-0">
+                    <thead class="table-light">
+                        <tr><th>#</th><th>Staff Name</th><th>Days</th><th class="text-end">OPD Cash</th><th class="text-end">IPD Cash</th><th class="text-end">Card/DC</th><th class="text-end">Online</th><th class="text-end">Total</th></tr>
+                    </thead>
+                    <tbody>
+                        @{ int sRank = 1; }
+                        @foreach (var s in staffSummary)
+                        {
+                            <tr>
+                                <td>@sRank</td>
+                                <td class="fw-bold">@GetProp(s, "StaffName")</td>
+                                <td>@GetProp(s, "Days")</td>
+                                <td class="text-end">@(((decimal)GetProp(s, "OpdCash")).ToString("N2"))</td>
+                                <td class="text-end">@(((decimal)GetProp(s, "IpdCash")).ToString("N2"))</td>
+                                <td class="text-end">@(((decimal)GetProp(s, "CardDC")).ToString("N2"))</td>
+                                <td class="text-end">@(((decimal)GetProp(s, "Online")).ToString("N2"))</td>
+                                <td class="text-end fw-bold">@(((decimal)GetProp(s, "Total")).ToString("N2"))</td>
+                            </tr>
+                            sRank++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>No data found for the selected period.</div>
+}
+
+@functions {
+    public static object GetProp(dynamic obj, string prop)
+    {
+        if (obj == null) return 0m;
+        try { return obj.GetType().GetProperty(prop)?.GetValue(obj) ?? 0m; }
+        catch { return 0m; }
+    }
+}

@@ -1,0 +1,525 @@
+@{
+    ViewData["Title"] = "Live Chat";
+    var userId = Context.Session.GetInt32("UserId") ?? 0;
+    var username = Context.Session.GetString("Username") ?? "";
+    var employeeName = Context.Session.GetString("EmployeeName") ?? "";
+}
+<meta name="user-id" content="@userId" />
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3><i class="fas fa-comments me-2"></i>Live Chat</h3>
+    <span class="badge bg-primary fs-6" id="chatStatusBadge">
+        <i class="fas fa-circle text-warning me-1" style="font-size:8px;"></i>Connecting...
+    </span>
+</div>
+
+@if (userId <= 0)
+{
+    <div class="alert alert-danger text-center mt-5">
+        <i class="fas fa-exclamation-triangle fa-2x mb-3"></i>
+        <h5>Session Expired</h5>
+        <p>Please <a href="/Account/Login" class="alert-link">log in again</a>.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3" style="height: calc(100vh - 180px);">
+        <div class="col-md-3 col-lg-2">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-dark text-white small">
+                    <i class="fas fa-users me-2"></i>Online Users
+                    <span class="badge bg-success" id="chatOnlineCount">0</span>
+                </div>
+                <div class="card-body p-2 overflow-auto" id="chatOnlineUsers" style="max-height: calc(100vh - 260px);">
+                    <div class="text-muted small">Loading...</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-9 col-lg-10">
+            <div class="card shadow-sm" style="height: 100%;">
+                <!-- Chat Header with unread badge + sound toggle -->
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span id="chatPageHeader" class="d-flex align-items-center">
+                        <i class="fas fa-comments me-2"></i>Team Chat Room
+                        <span class="badge bg-warning text-dark ms-2" id="chatPageUnreadBadge" style="display:none; font-size:11px;">
+                            <span id="chatPageUnreadCount">0</span> unread
+                        </span>
+                    </span>
+                    <div class="d-flex align-items-center gap-2">
+                        <small id="connStatus" class="text-light-50">
+                            <i class="fas fa-circle text-warning me-1" style="font-size:8px;"></i>Connecting...
+                        </small>
+                        <button class="btn btn-sm btn-light border-0 p-1" id="chatSoundToggle" onclick="togglePageSound()" title="Toggle notification sound">
+                            <i class="fas fa-bell" id="chatSoundIcon"></i>
+                        </button>
+                        <small class="text-light-50"><i class="fas fa-user me-1"></i>@(string.IsNullOrEmpty(employeeName) ? username : employeeName)</small>
+                    </div>
+                </div>
+                <div class="card-body p-0 d-flex flex-column" style="position:relative;">
+                    <!-- Messages Area -->
+                    <div id="chatMessagesArea" style="flex:1; overflow-y:auto; padding:15px; background:#f8f9fa; min-height:300px;">
+                        <div class="text-center text-muted mb-3">
+                            <i class="fas fa-spinner fa-spin fa-2x"></i><p>Loading chat...</p>
+                        </div>
+                    </div>
+                    <!-- New message banner (shows when scrolled up) -->
+                    <div id="chatNewMsgBanner" style="display:none; position:absolute; bottom:75px; left:50%; transform:translateX(-50%); z-index:10;">
+                        <button class="btn btn-primary btn-sm rounded-pill shadow" onclick="scrollToBottom()">
+                            <i class="fas fa-arrow-down me-1"></i>New message
+                        </button>
+                    </div>
+                    <div class="p-3 border-top bg-white">
+                        <form id="chatForm" onsubmit="sendPageMessage(event)">
+                            <div class="input-group">
+                                <input type="text" id="pageMessageInput" class="form-control form-control-lg"
+                                       placeholder="Type your message..." autocomplete="off" required />
+                                <label class="btn btn-outline-primary" title="Attach File">
+                                    <i class="fas fa-paperclip"></i>
+                                    <input type="file" id="pageFileUpload" style="display:none" onchange="uploadPageFile(this)" />
+                                </label>
+                                <button type="submit" class="btn btn-primary btn-lg" id="sendBtn">
+                                    <i class="fas fa-paper-plane"></i>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        var currentUserId = @userId;
+        var selectedPageUser = null;
+        var pageOnlineUserIds = [];
+        var cachedAllUsers = [];
+        var pageConnection = null;
+        var lastMessageId = 0;
+        var pollTimer = null;
+        var pageSoundEnabled = true;
+        var pageUnreadCount = 0;
+        var isPageAtBottom = true;
+        var lastReadMessageId = 0;
+
+        function getBaseUrl() { return window.baseUrl || ''; }
+
+        function setStatus(color, text) {
+            var html = '<i class="fas fa-circle text-' + color + ' me-1" style="font-size:8px;"></i>' + text;
+            var b = document.getElementById('chatStatusBadge');
+            var s = document.getElementById('connStatus');
+            if (b) b.innerHTML = html;
+            if (s) s.innerHTML = html;
+        }
+
+        // =====================================================
+        // SOUND TOGGLE
+        // =====================================================
+        function togglePageSound() {
+            pageSoundEnabled = !pageSoundEnabled;
+            chatSoundManager.setSoundEnabled(pageSoundEnabled);
+            var icon = document.getElementById('chatSoundIcon');
+            if (icon) {
+                icon.className = pageSoundEnabled ? 'fas fa-bell' : 'fas fa-bell-slash';
+            }
+        }
+
+        // =====================================================
+        // SIGNALR
+        // =====================================================
+        function initSignalR() {
+            if (currentUserId <= 0) return;
+            try {
+                pageConnection = new signalR.HubConnectionBuilder()
+                    .withUrl(getBaseUrl() + "/chathub")
+                    .configureLogging(signalR.LogLevel.Warning)
+                    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+                    .build();
+
+                pageConnection.on("ReceiveMessage", function(msg) {
+                    appendPageMessage(msg);
+                    updateLastId(msg.id);
+                    onNewMessageReceived(msg);
+                });
+                pageConnection.on("ReceivePrivateMessage", function(msg) {
+                    appendPageMessage(msg);
+                    updateLastId(msg.id);
+                    onNewMessageReceived(msg);
+                });
+                pageConnection.on("OnlineUsersUpdated", function(userIds) {
+                    pageOnlineUserIds = userIds || [];
+                    var c = document.getElementById('chatOnlineCount');
+                    if (c) c.textContent = pageOnlineUserIds.length;
+                    renderPageOnlineUsers();
+                });
+                pageConnection.on("UnreadCountUpdated", function(count) {
+                    updatePageUnreadBadge(0);
+                });
+
+                pageConnection.onreconnecting(function() { setStatus('warning', 'Reconnecting...'); startPolling(); });
+                pageConnection.onreconnected(function() {
+                    setStatus('success', 'Connected');
+                    pageConnection.invoke("JoinChat", currentUserId).catch(function() {});
+                    loadPageOnlineUsers();
+                    stopPolling();
+                });
+                pageConnection.onclose(function() { startPolling(); });
+
+                pageConnection.start().then(function() {
+                    setStatus('success', 'Connected');
+                    pageConnection.invoke("JoinChat", currentUserId).catch(function() {});
+                    loadPageOnlineUsers();
+                    stopPolling();
+                }).catch(function(err) {
+                    console.error('[Chat] SignalR failed, using polling:', err);
+                    setStatus('warning', 'Polling mode');
+                    startPolling();
+                });
+            } catch (e) {
+                console.error('[Chat] SignalR init error:', e);
+                startPolling();
+            }
+        }
+
+        // =====================================================
+        // NEW MESSAGE HANDLER
+        // =====================================================
+        function onNewMessageReceived(msg) {
+            var isMine = msg.senderId === currentUserId;
+            if (!isMine) {
+                // Play sound if enabled
+                if (pageSoundEnabled) chatSoundManager.playTwoToneBeep();
+                // Increment unread if not at bottom or not watching
+                if (!isPageAtBottom) {
+                    pageUnreadCount++;
+                    updatePageUnreadBadge(pageUnreadCount);
+                    showNewMsgBanner();
+                }
+            }
+            // Auto mark as read when watching (at bottom)
+            if (isPageAtBottom && !isMine) {
+                markPageMessagesRead();
+            }
+        }
+
+        function updatePageUnreadBadge(count) {
+            pageUnreadCount = count;
+            var badge = document.getElementById('chatPageUnreadBadge');
+            var countEl = document.getElementById('chatPageUnreadCount');
+            if (badge && countEl) {
+                if (count > 0) {
+                    countEl.textContent = count;
+                    badge.style.display = 'inline-block';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+        }
+
+        function showNewMsgBanner() {
+            var banner = document.getElementById('chatNewMsgBanner');
+            if (banner) banner.style.display = 'block';
+        }
+
+        function scrollToBottom() {
+            var area = document.getElementById('chatMessagesArea');
+            if (area) {
+                area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+                // Mark as read after scrolling
+                setTimeout(function() {
+                    pageUnreadCount = 0;
+                    updatePageUnreadBadge(0);
+                    markPageMessagesRead();
+                    var banner = document.getElementById('chatNewMsgBanner');
+                    if (banner) banner.style.display = 'none';
+                }, 300);
+            }
+        }
+
+        function markPageMessagesRead() {
+            fetch(getBaseUrl() + '/Chat/MarkAsRead', { method: 'POST' }).catch(function() {});
+        }
+
+        // =====================================================
+        // SCROLL TRACKING
+        // =====================================================
+        function initScrollTracker() {
+            var area = document.getElementById('chatMessagesArea');
+            if (!area) return;
+            area.addEventListener('scroll', function() {
+                var threshold = 80;
+                isPageAtBottom = (area.scrollHeight - area.scrollTop - area.clientHeight) < threshold;
+                if (isPageAtBottom) {
+                    pageUnreadCount = 0;
+                    updatePageUnreadBadge(0);
+                    markPageMessagesRead();
+                    var banner = document.getElementById('chatNewMsgBanner');
+                    if (banner) banner.style.display = 'none';
+                }
+            });
+        }
+
+        // =====================================================
+        // HTTP POLLING
+        // =====================================================
+        function startPolling() {
+            if (pollTimer) return;
+            pollTimer = setInterval(pollNewMessages, 3000);
+        }
+
+        function stopPolling() {
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        }
+
+        async function pollNewMessages() {
+            try {
+                var r = await fetch(getBaseUrl() + '/Chat/GetRecentMessages');
+                if (!r.ok) return;
+                var msgs = await r.json();
+                if (!msgs || !msgs.length) return;
+                var newMsgs = msgs.filter(function(m) { return m.id > lastMessageId; });
+                if (newMsgs.length === 0) return;
+                newMsgs.forEach(function(m) {
+                    appendPageMessage(m);
+                    onNewMessageReceived(m);
+                });
+                lastMessageId = msgs[msgs.length - 1].id;
+            } catch (e) { }
+        }
+
+        function updateLastId(id) {
+            if (id > lastMessageId) lastMessageId = id;
+        }
+
+        // =====================================================
+        // SEND MESSAGE
+        // =====================================================
+        async function sendPageMessage(e) {
+            e.preventDefault();
+            var input = document.getElementById('pageMessageInput');
+            var btn = document.getElementById('sendBtn');
+            var msg = input.value.trim();
+            if (!msg) return;
+            if (currentUserId <= 0) { alert('Please log in.'); return; }
+
+            btn.disabled = true;
+            var receiverId = selectedPageUser ? selectedPageUser.id : null;
+
+            try {
+                var res = await fetch(getBaseUrl() + '/Chat/SendMessageApi', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        senderId: currentUserId,
+                        receiverId: receiverId,
+                        message: msg,
+                        messageType: 'Text'
+                    })
+                });
+                var data = await res.json();
+                if (data.success) {
+                    if (data.message) {
+                        appendPageMessage(data.message);
+                        updateLastId(data.message.id);
+                    }
+                    input.value = '';
+                    input.focus();
+                } else {
+                    alert("Send failed:\n\n" + (data.error || 'Unknown error.'));
+                }
+            } catch (err) {
+                console.error('[Chat] HTTP send error:', err);
+                alert("Network error:\n\n" + err.message);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // =====================================================
+        // DISPLAY MESSAGE (with unread highlighting + separator)
+        // =====================================================
+        var _unreadSeparatorAdded = false;
+        var _lastLoadedUnreadId = 0;
+
+        function appendPageMessage(msg) {
+            var area = document.getElementById('chatMessagesArea');
+            if (!area) return;
+            var ph = area.querySelector('.text-center'); if (ph) ph.remove();
+
+            // Filter
+            if (selectedPageUser) {
+                var ok = (msg.senderId === currentUserId && msg.receiverId === selectedPageUser.id) ||
+                         (msg.senderId === selectedPageUser.id && msg.receiverId === currentUserId);
+                if (!ok) return;
+            } else {
+                if (msg.receiverId && msg.receiverId !== null && msg.receiverId > 0) return;
+            }
+
+            // Skip duplicates
+            if (msg.id && area.querySelector('[data-msg-id="' + msg.id + '"]')) return;
+
+            // Add unread separator before first unread received message
+            var isMine = msg.senderId === currentUserId;
+            var isUnread = !isMine && msg.isRead === false;
+            if (isUnread && !_unreadSeparatorAdded && isPageAtBottom) {
+                _unreadSeparatorAdded = true;
+                var sep = document.createElement('div');
+                sep.className = 'chat-unread-separator';
+                sep.innerHTML = '<div class="chat-unread-separator-line"></div><span class="chat-unread-separator-text"><i class="fas fa-envelope me-1"></i>Unread Messages</span><div class="chat-unread-separator-line"></div>';
+                area.appendChild(sep);
+            }
+
+            var div = document.createElement('div');
+            div.className = 'd-flex mb-3 ' + (isMine ? 'justify-content-end' : 'justify-content-start');
+            div.setAttribute('data-msg-id', msg.id || '0');
+
+            var name = isMine ? 'You' : (msg.sender ? (msg.sender.fullName || msg.sender.username || 'Unknown') : 'Unknown');
+            var time = new Date(msg.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            var unreadClass = (isUnread && !isPageAtBottom) ? 'chat-msg-unread' : '';
+            var content = '';
+
+            if (msg.messageType === 'File') {
+                content = '<div class="card shadow-sm ' + unreadClass + '" style="max-width:400px;"><div class="card-body p-2"><i class="fas fa-file me-2 text-primary"></i><a href="' + getBaseUrl() + msg.filePath + '" target="_blank">' + (msg.fileName || 'Download') + '</a></div><div class="card-footer p-1 text-muted small">' + time + '</div></div>';
+            } else {
+                content = '<div class="card shadow-sm ' + (isMine ? 'bg-primary text-white' : 'bg-light') + ' ' + unreadClass + '" style="max-width:400px;"><div class="card-body p-2">' + esc(msg.message) + '</div><div class="card-footer p-1 ' + (isMine ? 'bg-transparent text-white-50' : 'text-muted') + ' small">' + name + ' - ' + time + '</div></div>';
+            }
+            div.innerHTML = content;
+            area.appendChild(div);
+
+            if (isPageAtBottom) {
+                area.scrollTop = area.scrollHeight;
+            }
+        }
+
+        // =====================================================
+        // PRIVATE CHAT
+        // =====================================================
+        function selectPageChatUser(id, fullName) {
+            selectedPageUser = { id: id, fullName: fullName };
+            document.getElementById('chatPageHeader').innerHTML = '<button class="btn btn-sm btn-outline-light me-2" onclick="backToRoom()"><i class="fas fa-arrow-left"></i></button><i class="fas fa-lock me-2"></i>Private: ' + esc(fullName);
+            document.getElementById('pageMessageInput').placeholder = 'Message to ' + fullName + '...';
+            document.getElementById('chatMessagesArea').innerHTML = '';
+            lastMessageId = 0;
+            _unreadSeparatorAdded = false;
+            pageUnreadCount = 0;
+            updatePageUnreadBadge(0);
+            loadPagePrivateHistory(id);
+            // Mark messages from this user as read
+            fetch(getBaseUrl() + '/Chat/MarkAsReadFromSender', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ senderId: id })
+            }).catch(function() {});
+        }
+
+        function backToRoom() {
+            selectedPageUser = null;
+            document.getElementById('chatPageHeader').innerHTML = '<i class="fas fa-comments me-2"></i>Team Chat Room<span class="badge bg-warning text-dark ms-2" id="chatPageUnreadBadge" style="display:none; font-size:11px;"><span id="chatPageUnreadCount">0</span> unread</span>';
+            document.getElementById('pageMessageInput').placeholder = 'Type your message...';
+            document.getElementById('chatMessagesArea').innerHTML = '';
+            lastMessageId = 0;
+            _unreadSeparatorAdded = false;
+            pageUnreadCount = 0;
+            updatePageUnreadBadge(0);
+            loadPageHistory();
+            markPageMessagesRead();
+        }
+
+        // =====================================================
+        // LOAD DATA
+        // =====================================================
+        async function loadPageHistory() {
+            try {
+                var r = await fetch(getBaseUrl() + '/Chat/GetRecentMessages');
+                if (!r.ok) return;
+                var msgs = await r.json();
+                var a = document.getElementById('chatMessagesArea'); a.innerHTML = '';
+                _unreadSeparatorAdded = false;
+                if (!msgs.length) {
+                    a.innerHTML = '<div class="text-center text-muted mt-5"><i class="fas fa-comments fa-2x mb-2"></i><p>No messages yet.</p></div>';
+                } else {
+                    msgs.forEach(function(m) { appendPageMessage(m); });
+                    lastMessageId = msgs[msgs.length - 1].id;
+                }
+                // Mark all as read since we loaded them
+                markPageMessagesRead();
+            } catch (e) { console.error('Load history:', e); }
+        }
+
+        async function loadPagePrivateHistory(uid) {
+            try {
+                var r = await fetch(getBaseUrl() + '/Chat/GetPrivateMessages?user1Id=' + currentUserId + '&user2Id=' + uid);
+                if (!r.ok) return;
+                var msgs = await r.json();
+                var a = document.getElementById('chatMessagesArea'); a.innerHTML = '';
+                _unreadSeparatorAdded = false;
+                if (!msgs.length) {
+                    a.innerHTML = '<div class="text-center text-muted mt-5"><i class="fas fa-lock fa-2x mb-2"></i><p>No messages yet.</p></div>';
+                } else {
+                    msgs.forEach(function(m) { appendPageMessage(m); });
+                    lastMessageId = msgs[msgs.length - 1].id;
+                }
+            } catch (e) { console.error('Load private:', e); }
+        }
+
+        async function loadPageOnlineUsers() {
+            try {
+                var r = await fetch(getBaseUrl() + '/Chat/GetOnlineUsers');
+                if (!r.ok) return;
+                cachedAllUsers = await r.json();
+                renderPageOnlineUsers();
+            } catch (e) { console.error('Load users:', e); }
+        }
+
+        function renderPageOnlineUsers() {
+            var c = document.getElementById('chatOnlineUsers');
+            var badge = document.getElementById('chatOnlineCount');
+            if (!c || !cachedAllUsers || !cachedAllUsers.length) { if (c) c.innerHTML = '<div class="text-muted small p-2">No users</div>'; return; }
+            var list = cachedAllUsers.filter(function(u) { return pageOnlineUserIds.indexOf(u.id) !== -1 && u.id !== currentUserId; });
+            if (badge) badge.textContent = pageOnlineUserIds.length;
+            if (!list.length) { c.innerHTML = '<div class="text-muted small p-2"><i class="fas fa-user-clock me-1"></i>No other users online</div>'; return; }
+            c.innerHTML = list.map(function(u) {
+                var sel = selectedPageUser && selectedPageUser.id === u.id;
+                var nm = esc(u.fullName || u.username || 'User');
+                return '<div class="d-flex align-items-center p-2 border-bottom ' + (sel ? 'bg-info text-white' : 'bg-light') + '" style="cursor:pointer;border-radius:6px;margin-bottom:4px;" onclick="selectPageChatUser(' + u.id + ',\'' + (u.fullName || u.username || '').replace(/'/g, "\\'") + '\')"><span class="me-2"><i class="fas fa-circle text-success" style="font-size:8px;"></i></span><div><div class="small fw-bold">' + nm + '</div><div class="text-muted" style="font-size:10px;">' + (sel ? '<i class="fas fa-lock me-1"></i>Chatting' : 'Click to chat') + '</div></div></div>';
+            }).join('');
+        }
+
+        async function uploadPageFile(input) {
+            if (!input.files.length) return;
+            var fd = new FormData(); fd.append('file', input.files[0]); fd.append('senderId', currentUserId);
+            var receiverId = selectedPageUser ? selectedPageUser.id : null;
+            try {
+                var r = await fetch(getBaseUrl() + '/Chat/UploadFile', { method: 'POST', body: fd });
+                var res = await r.json();
+                if (res.success) {
+                    var r2 = await fetch(getBaseUrl() + '/Chat/SendMessageApi', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ senderId: currentUserId, receiverId: receiverId, message: res.filePath, messageType: 'File', fileName: res.fileName })
+                    });
+                    var data2 = await r2.json();
+                    if (data2.success && data2.message) {
+                        appendPageMessage(data2.message);
+                        updateLastId(data2.message.id);
+                    } else {
+                        alert("File send failed: " + (data2.error || 'Unknown'));
+                    }
+                }
+            } catch (e) { alert("Upload failed: " + e.message); }
+            input.value = '';
+        }
+
+        function esc(s) { if (!s) return ''; var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+        // =====================================================
+        // INIT
+        // =====================================================
+        loadPageHistory();
+        loadPageOnlineUsers();
+        initScrollTracker();
+        initSignalR();
+        startPolling();
+    </script>
+}

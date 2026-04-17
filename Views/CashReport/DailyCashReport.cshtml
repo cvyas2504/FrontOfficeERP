@@ -1,0 +1,341 @@
+@model CashReport?
+@{
+    ViewData["Title"] = "Daily Cash Report";
+    bool hasReport = Model != null;
+    var reportDate = ViewBag.ReportDate as DateTime?;
+    bool dateSelected = ViewBag.DateSelected as bool? ?? false;
+    var companies = (Model?.CompanyOutstandings?.ToList() ?? new List<CashReportCompanyOutstanding>())
+        .Where(c => !string.IsNullOrEmpty(c.CompanyName)).ToList();
+
+    decimal opdCash = 0, ipdCash = 0, netAmount = 0, netCashAmount = 0, balanceAmount = 0;
+    if (hasReport)
+    {
+        var m = Model!;
+        opdCash = m.OpCash - m.OpDiscount - m.OpRefund - m.OpOutstand + m.OpOutstandRec;
+        ipdCash = m.IpCash - m.IpDiscount - m.IpRefund - m.IpOutstand + m.IpOutstandRec;
+        netAmount = opdCash + ipdCash + m.TpaAmount;
+        netCashAmount = netAmount - m.ByCardPaytm - m.NeftImpsRtgs - m.Cheque - m.ImpsRefund - m.TransferToAccount - m.TransferToHO - m.TpaAmount;
+        balanceAmount = netCashAmount - m.ShortAmount - m.AdvanceAmount1 - m.AdvanceAmount2;
+    }
+}
+
+<style>
+    /* ========== SCREEN STYLES ========== */
+    .rpt-container { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 13px; }
+    .rpt-title { font-size: 20px; font-weight: 700; text-align: center; margin-bottom: 4px; }
+    .rpt-table { width: 100%; border-collapse: collapse; }
+    .rpt-table th, .rpt-table td { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: middle; }
+    .rpt-table .text-right { text-align: right; }
+    .rpt-table .text-center { text-align: center; }
+    .rpt-table .bold { font-weight: 700; }
+
+    .row-blue { background-color: #0070C0; color: #fff; }
+    .row-orange { background-color: #ED7D31; color: #fff; }
+    .row-gold { background-color: #FFD966; }
+    .row-darkgreen { background-color: #00B050; color: #fff; }
+    .row-peach { background-color: #FFF2CC; }
+    .row-white { background-color: #fff; }
+    .row-total { background-color: #D9E2F3; }
+    .red-text { color: #FF0000; font-weight: 700; }
+    .company-header { background-color: #0070C0; color: #fff; font-weight: 700; text-align: center; }
+    .imps-header { background-color: #4472C4; color: #fff; font-weight: 700; text-align: center; }
+
+    .date-bar { background: linear-gradient(135deg, #0070C0 0%, #4472C4 100%); color: #fff; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+    .date-bar input[type="date"] { height: 42px; padding: 6px 14px; font-size: 15px; border-radius: 6px; border: 2px solid #ccc; }
+    .date-bar .btn { height: 42px; padding: 6px 24px; font-size: 15px; border-radius: 6px; }
+
+    .footer-sign { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    .footer-sign td { border: none; padding: 4px 12px; vertical-align: bottom; font-size: 12px; }
+    .footer-sign .sign-line { border-bottom: 1px solid #333; display: inline-block; width: 140px; }
+
+    /* ========== PRINT STYLES ========== */
+    @@page {
+        size: A4 landscape;
+        margin: 8mm 10mm;
+    }
+    @@media print {
+        html, body {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            margin: 0;
+            padding: 0;
+            font-size: 11px !important;
+        }
+        .no-print { display: none !important; }
+        .rpt-container {
+            padding: 0 !important;
+            width: 100% !important;
+        }
+        .rpt-title { font-size: 16px !important; margin-bottom: 2px !important; }
+        .rpt-table th, .rpt-table td { padding: 2px 4px !important; font-size: 10px !important; }
+        .rpt-table .bold { font-weight: 700 !important; }
+        .row-blue { background-color: #0070C0 !important; color: #fff !important; }
+        .row-orange { background-color: #ED7D31 !important; color: #fff !important; }
+        .row-gold { background-color: #FFD966 !important; }
+        .row-darkgreen { background-color: #00B050 !important; color: #fff !important; }
+        .row-peach { background-color: #FFF2CC !important; }
+        .row-white { background-color: #fff !important; }
+        .row-total { background-color: #D9E2F3 !important; }
+        .company-header { background-color: #0070C0 !important; color: #fff !important; }
+        .imps-header { background-color: #4472C4 !important; color: #fff !important; }
+        .red-text { color: #FF0000 !important; }
+        .sign-section { margin-top: 4px !important; }
+        .footer-sign td { font-size: 10px !important; padding: 2px 8px !important; }
+        .footer-sign .sign-line { width: 120px !important; }
+    }
+</style>
+
+<div class="rpt-container">
+
+    <!-- Date Picker -->
+    <div class="no-print">
+        @if (!dateSelected)
+        {
+            <div class="date-bar text-center">
+                <h4 style="margin:0 0 12px 0;"><i class="fas fa-calendar-alt me-2"></i>Daily Cash Report</h4>
+                <div class="d-flex justify-content-center gap-2 align-items-center flex-wrap">
+                    <input type="date" id="reportDate" class="form-control" style="width:auto;" />
+                    <button class="btn btn-warning fw-bold" onclick="generateReport()">
+                        <i class="fas fa-search me-2"></i>Generate Report
+                    </button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex gap-2 align-items-center">
+                    <a href="@Url.Action("DailyCashReport", "CashReport")" class="btn btn-outline-primary">
+                        <i class="fas fa-arrow-left me-2"></i>Change Date
+                    </a>
+                    <button class="btn btn-danger" onclick="printReport()">
+                        <i class="fas fa-print me-2"></i>Print Report
+                    </button>
+                </div>
+                <div class="d-flex gap-2 align-items-center">
+                    <input type="date" id="reportDate" class="form-control" style="width:auto;" value="@(reportDate?.ToString("yyyy-MM-dd") ?? "")" />
+                    <button class="btn btn-warning fw-bold" onclick="generateReport()">
+                        <i class="fas fa-search me-2"></i>Generate
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- No Report -->
+    @if (dateSelected && !hasReport)
+    {
+        <div class="alert alert-warning text-center" style="font-size:16px; padding:30px;">
+            <i class="fas fa-exclamation-triangle fa-2x mb-3" style="color:#f0ad4e;"></i><br />
+            <strong>No Daily Cash Report found for @(reportDate?.ToString("dd-MM-yyyy"))</strong><br />
+            <small class="text-muted">Please select a different date or create a new report.</small>
+        </div>
+    }
+
+    <!-- Report -->
+    @if (hasReport)
+    {
+        var m = Model!;
+        var totalOpOsOpd = companies.Sum(c => c.OpOsOpd);
+        var totalIpOsIpd = companies.Sum(c => c.IpOsIpd);
+        var totalIpOsDis = companies.Sum(c => c.IpOsDis);
+        var totalIpOsRec = companies.Sum(c => c.IpOsRec);
+        var totalOpOsRec = companies.Sum(c => c.OpOsRec);
+        var impsTotal = m.OpPaytm + m.IpPaytm;
+
+        <div id="printArea">
+        <div class="text-center">
+            <div class="rpt-title">Daily Cash Report - @m.ReportDate.ToString("dd MMMM yyyy")</div>
+        </div>
+
+        <table class="rpt-table" style="margin-bottom:0;">
+            <tr>
+                <!-- LEFT SIDE -->
+                <td style="border:none; padding:0; vertical-align:top; width:42%;">
+                    <table class="rpt-table">
+                        <tr>
+                            <th class="text-center" style="width:65%;">Particular</th>
+                            <th class="text-center" style="width:35%;">Amount</th>
+                        </tr>
+                        <tr class="row-peach"><td class="bold">OPD Collection</td><td class="text-right bold">@m.OpCash.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">OP DISCOUNT</td><td class="text-right bold">@m.OpDiscount.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">OP REFUND</td><td class="text-right bold">@m.OpRefund.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">OP OUTSTAND</td><td class="text-right bold">@m.OpOutstand.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">OP OUTSTAND DIS.</td><td class="text-right bold">@m.OpOutstandDis.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">OP OUTSTAND REC.</td><td class="text-right bold">@m.OpOutstandRec.ToString("N0")</td></tr>
+                        <tr class="row-blue"><td class="bold">OPD CASH</td><td class="text-right bold">@opdCash.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">IP Collection</td><td class="text-right bold">@m.IpCash.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">IP DISCOUNT</td><td class="text-right bold">@m.IpDiscount.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">IP REFUND</td><td class="text-right bold">@m.IpRefund.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">IP OUTSTAND</td><td class="text-right bold red-text">@m.IpOutstand.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">IP OUTSTAND DIS.</td><td class="text-right bold">@m.IpOutstandDis.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">IP OUTSTAND REC.</td><td class="text-right bold">@m.IpOutstandRec.ToString("N0")</td></tr>
+                        <tr class="row-blue"><td class="bold">IPD CASH</td><td class="text-right bold">@ipdCash.ToString("N0")</td></tr>
+                        <tr class="row-blue"><td class="bold">TPA AMOUNT</td><td class="text-right bold">@m.TpaAmount.ToString("N0")</td></tr>
+                        <tr class="row-orange"><td class="bold">NET AMOUNT</td><td class="text-right bold">@netAmount.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">BY CARD/PAYTM</td><td class="text-right bold">@m.ByCardPaytm.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">NEFT/IMPS/RTGS</td><td class="text-right bold">@m.NeftImpsRtgs.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">CHEQUE</td><td class="text-right bold">@m.Cheque.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">IMPS REFUND</td><td class="text-right bold">@m.ImpsRefund.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">TPA FUND</td><td class="text-right bold">@m.TpaAmount.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">TRANSFER TO A/C</td><td class="text-right bold">@m.TransferToAccount.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">TRANSFER TO HO</td><td class="text-right bold">@m.TransferToHO.ToString("N0")</td></tr>
+                        <tr class="row-gold"><td class="bold">NET CASH AMOUNT</td><td class="text-right bold">@netCashAmount.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">SHORT AMOUNT USER(@m.ShortAmountUser)</td><td class="text-right bold" style="color:#C00000;">@m.ShortAmount.ToString("N0")</td></tr>
+                        <tr class="row-peach"><td class="bold">ADVANCE AMOUNT @(m.AdvanceDate1.HasValue ? "(" + m.AdvanceDate1.Value.ToString("dd-MM-yyyy") + ")" : "")</td><td class="text-right bold">@m.AdvanceAmount1.ToString("N0")</td></tr>
+                        <tr class="row-white"><td class="bold">ADVANCE AMOUNT @(m.AdvanceDate2.HasValue ? "(" + m.AdvanceDate2.Value.ToString("dd-MM-yyyy") + ")" : "")</td><td class="text-right bold">@m.AdvanceAmount2.ToString("N0")</td></tr>
+                        <tr class="row-darkgreen"><td class="bold" style="font-size:14px;">BALANCE AMOUNT</td><td class="text-right bold" style="font-size:14px;">@balanceAmount.ToString("N0")</td></tr>
+                    </table>
+                </td>
+
+                <!-- RIGHT SIDE -->
+                <td style="border:none; padding:0; vertical-align:top; width:58%;">
+                    <table class="rpt-table">
+                        <tr>
+                            <th colspan="7" class="company-header">COMPANY WISE OUTSTANDING</th>
+                        </tr>
+                        <tr>
+                            <th class="text-center" style="width:7%;">S.No</th>
+                            <th style="width:28%;">Company name</th>
+                            <th class="text-center" style="width:13%;">OP O/S OPD</th>
+                            <th class="text-center" style="width:13%;">IP O/S IPD</th>
+                            <th class="text-center" style="width:13%;">IP O/S DIS.</th>
+                            <th class="text-center" style="width:13%;">IP O/S REC.</th>
+                            <th class="text-center" style="width:13%;">OP O/S REC.</th>
+                        </tr>
+                        @{
+                            for (int i = 0; i < companies.Count; i++)
+                            {
+                                var co = companies[i];
+                                var bgClass = (i % 2 == 0) ? "row-peach" : "row-white";
+                                <tr class="@bgClass">
+                                    <td class="text-center bold">@(i + 1)</td>
+                                    <td class="bold">@co.CompanyName</td>
+                                    <td class="text-right">@co.OpOsOpd.ToString("N0")</td>
+                                    <td class="text-right">@co.IpOsIpd.ToString("N0")</td>
+                                    <td class="text-right">@co.IpOsDis.ToString("N0")</td>
+                                    <td class="text-right">@co.IpOsRec.ToString("N0")</td>
+                                    <td class="text-right">@co.OpOsRec.ToString("N0")</td>
+                                </tr>
+                            }
+                        }
+                        <tr class="row-total">
+                            <td class="bold text-center"></td>
+                            <td class="bold">TOTAL</td>
+                            <td class="text-right bold">@totalOpOsOpd.ToString("N0")</td>
+                            <td class="text-right bold">@totalIpOsIpd.ToString("N0")</td>
+                            <td class="text-right bold">@totalIpOsDis.ToString("N0")</td>
+                            <td class="text-right bold">@totalIpOsRec.ToString("N0")</td>
+                            <td class="text-right bold">@totalOpOsRec.ToString("N0")</td>
+                        </tr>
+                        <tr><td colspan="7" style="border:none; height:10px;"></td></tr>
+                        <tr>
+                            <th colspan="3" class="imps-header">IMPS</th>
+                            <td colspan="4" style="border:none;"></td>
+                        </tr>
+                        <tr class="row-peach">
+                            <td class="bold text-center">1</td>
+                            <td class="bold">OP PAYTM</td>
+                            <td class="text-right bold" colspan="5">@m.OpPaytm.ToString("N0")</td>
+                        </tr>
+                        <tr class="row-white">
+                            <td class="bold text-center">2</td>
+                            <td class="bold">IP PAYTM</td>
+                            <td class="text-right bold" colspan="5">@m.IpPaytm.ToString("N0")</td>
+                        </tr>
+                        <tr class="row-total">
+                            <td class="bold text-center"></td>
+                            <td class="bold">TOTAL</td>
+                            <td class="text-right bold" colspan="5">@impsTotal.ToString("N0")</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+
+        <!-- FOOTER: Signature Section -->
+        <div class="sign-section">
+            <hr style="margin: 8px 0 4px 0; border-top: 1px solid #333;" />
+            <table class="footer-sign">
+                <tr>
+                    <td style="width:33%; text-align:center;">
+                        <span class="sign-line"></span><br />
+                        <strong>Prepared By</strong><br />
+                        <span style="font-size:10px;">@ViewBag.CurrentUserName</span>
+                    </td>
+                    <td style="width:33%; text-align:center;">
+                        <span class="sign-line"></span><br />
+                        <strong>Checked By</strong>
+                    </td>
+                    <td style="width:33%; text-align:center;">
+                        <span class="sign-line"></span><br />
+                        <strong>Approved By</strong>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        </div><!-- end printArea -->
+
+        <!-- Developer Credit Footer (outside print area) -->
+        <div class="no-print" style="text-align:center; margin-top:20px; padding-top:8px; border-top:1px solid #ccc; font-size:9px; color:#888;">
+            Made in <strong>FrontOffice ERP</strong> &nbsp;|&nbsp; Developed By <strong>Chetan</strong>
+        </div>
+    }
+</div>
+
+@section Scripts {
+<script>
+    var dateInput = document.getElementById('reportDate');
+    if (dateInput && !dateInput.value) {
+        dateInput.valueAsDate = new Date();
+    }
+
+    function generateReport() {
+        var d = document.getElementById('reportDate').value;
+        if (!d) { alert('Please select a date first.'); return; }
+        window.location.href = getBaseUrl() + '/CashReport/DailyCashReport?date=' + d;
+    }
+
+    function printReport() {
+        var printDiv = document.getElementById('printArea');
+        if (!printDiv) { alert('No report to print.'); return; }
+        var printWindow = window.open('', '_blank', 'width=1100,height=750');
+        printWindow.document.write('<!DOCTYPE html><html><head><title>Daily Cash Report</title>');
+        printWindow.document.write('<style>');
+        printWindow.document.write('@@page { size: A4 landscape; margin: 8mm 10mm; }');
+        printWindow.document.write('html, body { margin:0; padding:0; font-family: Segoe UI, Tahoma, sans-serif; font-size:11px; -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact; }');
+        printWindow.document.write('.rpt-table { width:100%; border-collapse:collapse; }');
+        printWindow.document.write('.rpt-table th, .rpt-table td { border:1px solid #999; padding:2px 4px; text-align:left; vertical-align:middle; font-size:10px; }');
+        printWindow.document.write('.text-right { text-align:right; } .text-center { text-align:center; } .bold { font-weight:700; }');
+        printWindow.document.write('.row-blue { background-color:#0070C0 !important; color:#fff !important; }');
+        printWindow.document.write('.row-orange { background-color:#ED7D31 !important; color:#fff !important; }');
+        printWindow.document.write('.row-gold { background-color:#FFD966 !important; }');
+        printWindow.document.write('.row-darkgreen { background-color:#00B050 !important; color:#fff !important; }');
+        printWindow.document.write('.row-peach { background-color:#FFF2CC !important; }');
+        printWindow.document.write('.row-white { background-color:#fff !important; }');
+        printWindow.document.write('.row-total { background-color:#D9E2F3 !important; }');
+        printWindow.document.write('.company-header { background-color:#0070C0 !important; color:#fff !important; font-weight:700; text-align:center; }');
+        printWindow.document.write('.imps-header { background-color:#4472C4 !important; color:#fff !important; font-weight:700; text-align:center; }');
+        printWindow.document.write('.red-text { color:#FF0000 !important; font-weight:700 !important; }');
+        printWindow.document.write('.rpt-title { font-size:16px; font-weight:700; text-align:center; margin-bottom:2px; }');
+        printWindow.document.write('.sign-section { margin-top:4px; }');
+        printWindow.document.write('.footer-sign { width:100%; border-collapse:collapse; margin-top:8px; }');
+        printWindow.document.write('.footer-sign td { border:none; padding:2px 8px; vertical-align:bottom; font-size:10px; text-align:center; }');
+        printWindow.document.write('.sign-line { border-bottom:1px solid #333; display:inline-block; width:120px; }');
+        printWindow.document.write('</style></head><body>');
+        printWindow.document.write(printDiv.innerHTML);
+        printWindow.document.write('</body></html>');
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(function() {
+            printWindow.print();
+            printWindow.close();
+        }, 300);
+    }
+
+    document.getElementById('reportDate')?.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') generateReport();
+    });
+</script>
+}

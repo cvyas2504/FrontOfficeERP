@@ -1,0 +1,190 @@
+@{
+    ViewData["Title"] = "Report Generator";
+}
+
+<style>
+    .report-card {
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        border: 1px solid #dee2e6;
+        border-radius: 0.75rem;
+        overflow: hidden;
+    }
+    .report-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15) !important;
+    }
+    .report-card .icon-area {
+        height: 80px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .report-card .icon-area i {
+        font-size: 2rem;
+        color: #fff;
+    }
+    .report-card .card-body { padding: 1rem 1.1rem; }
+    .report-card .card-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.4rem; }
+    .report-card .card-text { font-size: 0.82rem; color: #6c757d; line-height: 1.4; min-height: 2.5em; }
+    .report-card .btn-sm { font-size: 0.78rem; padding: 0.3rem 0.75rem; }
+    .date-range-form {
+        display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;
+        margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid #eee;
+    }
+    .date-range-form input[type="date"],
+    .date-range-form input[type="month"] {
+        font-size: 0.75rem; padding: 0.25rem 0.4rem; border-radius: 0.3rem; border: 1px solid #ced4da;
+    }
+    .date-range-form .btn { font-size: 0.72rem; padding: 0.25rem 0.6rem; }
+    @@media print {
+        .no-print { display: none !important; }
+        .report-card { break-inside: avoid; }
+    }
+</style>
+
+<div class="no-print">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="mb-1"><i class="fas fa-chart-line me-2 text-primary"></i>Report Generator</h4>
+            <p class="text-muted mb-0">Select a report to generate or view</p>
+        </div>
+        <button class="btn btn-outline-secondary btn-sm" onclick="window.print()" title="Print this page">
+            <i class="fas fa-print me-1"></i>Print
+        </button>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-primary"><i class="fas fa-file-invoice-dollar"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Daily Cash Summary</h6>
+                    <p class="card-text flex-grow-1">Daily OPD/IPD cash collection details</p>
+                    <form method="get" action="/Report/DailyCashSummary" class="date-range-form">
+                        <input type="date" name="startDate" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <input type="date" name="endDate" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-success"><i class="fas fa-building"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Company Outstanding</h6>
+                    <p class="card-text flex-grow-1">Company-wise outstanding balances</p>
+                    <a href="/Report/CompanyOutstanding" class="btn btn-outline-success btn-sm mt-auto">
+                        <i class="fas fa-external-link-alt me-1"></i>Open Report
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-info"><i class="fas fa-money-bill-wave"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Staff Denomination</h6>
+                    <p class="card-text flex-grow-1">Staff-wise denomination collection</p>
+                    <form method="get" action="/Report/StaffDenomination" class="date-range-form">
+                        <input type="date" name="startDate" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <input type="date" name="endDate" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <button type="submit" class="btn btn-info text-white"><i class="fas fa-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-warning"><i class="fas fa-coins"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Cash Center Report</h6>
+                    <p class="card-text flex-grow-1">Cash center daily entry breakdown</p>
+                    <form method="get" action="/Report/CashCenter" class="date-range-form">
+                        <input type="date" name="startDate" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <input type="date" name="endDate" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <button type="submit" class="btn btn-warning text-dark"><i class="fas fa-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-danger"><i class="fas fa-list-alt"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Company Master List</h6>
+                    <p class="card-text flex-grow-1">Complete list of registered companies</p>
+                    <a href="/Report/CompanyMasterReport" class="btn btn-outline-danger btn-sm mt-auto">
+                        <i class="fas fa-external-link-alt me-1"></i>Open Report
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-secondary"><i class="fas fa-users"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">User &amp; Employee Report</h6>
+                    <p class="card-text flex-grow-1">Users, employees, modules &amp; shifts</p>
+                    <a href="/Report/UserEmployeeReport" class="btn btn-outline-secondary btn-sm mt-auto">
+                        <i class="fas fa-external-link-alt me-1"></i>Open Report
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-primary"><i class="fas fa-calendar-alt"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Monthly Collection</h6>
+                    <p class="card-text flex-grow-1">Monthly collection with weekly breakdown</p>
+                    <form method="get" action="/Report/MonthlyCollection" class="date-range-form">
+                        <input type="month" name="month" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-success"><i class="fas fa-chart-bar"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Section E Detailed</h6>
+                    <p class="card-text flex-grow-1">Company outstanding matrix</p>
+                    <form method="get" action="/Report/SectionEDetailed" class="date-range-form">
+                        <input type="date" name="startDate" class="form-control form-control-sm" style="flex:1; min-width:100px;" required />
+                        <input type="date" name="endDate" class="form-control form-control-sm" style="flex:1; min-width:100px;" required />
+                        <button type="submit" class="btn btn-success"><i class="fas fa-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-info"><i class="fas fa-receipt"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Transaction Detail</h6>
+                    <p class="card-text flex-grow-1">Full transaction detail for a date</p>
+                    <form method="get" action="/Report/TransactionDetail" class="date-range-form">
+                        <input type="date" name="date" class="form-control form-control-sm" style="flex:1; min-width:110px;" required />
+                        <button type="submit" class="btn btn-info text-white"><i class="fas fa-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-6 col-lg-4 col-xl-3">
+            <div class="card report-card shadow-sm h-100">
+                <div class="icon-area bg-warning"><i class="fas fa-chart-pie"></i></div>
+                <div class="card-body d-flex flex-column">
+                    <h6 class="card-title">Payment Mode Analysis</h6>
+                    <p class="card-text flex-grow-1">Payment mode analysis with percentages</p>
+                    <form method="get" action="/Report/PaymentModeAnalysis" class="date-range-form">
+                        <input type="date" name="startDate" class="form-control form-control-sm" style="flex:1; min-width:100px;" required />
+                        <input type="date" name="endDate" class="form-control form-control-sm" style="flex:1; min-width:100px;" required />
+                        <button type="submit" class="btn btn-warning text-dark"><i class="fas fa-arrow-right"></i></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

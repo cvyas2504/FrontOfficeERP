@@ -1,0 +1,111 @@
+@{
+    ViewData["Title"] = ViewBag.ReportTitle ?? "Staff Denomination Report";
+}
+
+<style>
+    @@media print {
+        .no-print { display: none !important; }
+        body { font-size: 11px; }
+        .table { font-size: 10px; }
+    }
+</style>
+
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <div><a href="/Report/Index" class="btn btn-outline-secondary btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Reports</a></div>
+        <div><button onclick="window.print()" class="btn btn-primary btn-sm no-print"><i class="fas fa-print me-1"></i> Print</button></div>
+    </div>
+    <div class="text-center mb-4">
+        <h4 class="fw-bold text-primary">@ViewBag.ReportTitle</h4>
+        <p class="text-muted">
+            <strong>Date Range:</strong> @Convert.ToDateTime(ViewBag.StartDate).ToString("dd-MMM-yyyy")
+            <span class="mx-2">to</span> @Convert.ToDateTime(ViewBag.EndDate).ToString("dd-MMM-yyyy")
+        </p>
+    </div>
+
+    <h5 class="fw-semibold mb-3"><i class="fas fa-users me-1 text-primary"></i> Staff Summary</h5>
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm table-striped">
+            <thead class="table-dark">
+                <tr class="text-center text-nowrap">
+                    <th>#</th><th>Staff Name</th><th>Days Worked</th>
+                    <th>Total Collection</th><th>Avg Per Day</th><th>Max Single Day</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int sno = 1;
+                    decimal grandTotalCollection = 0;
+                    int grandTotalDays = 0;
+                    decimal grandMaxSingleDay = 0;
+                }
+                @foreach (var item in ViewBag.StaffData)
+                {
+                    grandTotalCollection += item.TotalCollection;
+                    grandTotalDays += item.DaysWorked;
+                    if (item.MaxSingleDay > grandMaxSingleDay) { grandMaxSingleDay = item.MaxSingleDay; }
+                    <tr class="text-end text-nowrap">
+                        <td class="text-center">@sno</td>
+                        <td class="text-start fw-semibold">@item.StaffName</td>
+                        <td class="text-center">@item.DaysWorked</td>
+                        <td>@item.TotalCollection.ToString("#,##0.00")</td>
+                        <td>@item.AvgPerDay.ToString("#,##0.00")</td>
+                        <td>@item.MaxSingleDay.ToString("#,##0.00")</td>
+                    </tr>
+                    sno++;
+                }
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold bg-light text-end text-nowrap">
+                    <td colspan="2" class="text-center">Grand Total</td>
+                    <td class="text-center">@grandTotalDays</td>
+                    <td>@grandTotalCollection.ToString("#,##0.00")</td>
+                    <td>@(grandTotalDays > 0 ? (grandTotalCollection / grandTotalDays).ToString("#,##0.00") : "0.00")</td>
+                    <td>@grandMaxSingleDay.ToString("#,##0.00")</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <hr class="my-4" />
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-semibold mb-0"><i class="fas fa-calendar-alt me-1 text-primary"></i> Daily Breakdown</h5>
+        <button class="btn btn-outline-secondary btn-sm no-print" type="button" data-bs-toggle="collapse" data-bs-target="#dailyDetailCollapse">
+            <i class="fas fa-chevron-down me-1"></i> Toggle Details
+        </button>
+    </div>
+    <div class="collapse" id="dailyDetailCollapse">
+        <div class="table-responsive">
+            <table class="table table-bordered table-sm table-striped">
+                <thead class="table-secondary">
+                    <tr class="text-center text-nowrap">
+                        <th>#</th><th>Date</th><th>Staff Name</th><th>Total</th><th>Created By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{ int detailSno = 1; decimal detailGrandTotal = 0; }
+                    @foreach (var item in ViewBag.DailyDetail)
+                    {
+                        detailGrandTotal += item.Total;
+                        <tr class="text-end text-nowrap">
+                            <td class="text-center">@detailSno</td>
+                            <td class="text-start">@Convert.ToDateTime(item.Date).ToString("dd-MMM-yyyy")</td>
+                            <td class="text-start">@item.StaffName</td>
+                            <td>@item.Total.ToString("#,##0.00")</td>
+                            <td class="text-start">@item.CreatedBy</td>
+                        </tr>
+                        detailSno++;
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="fw-bold bg-light text-end text-nowrap">
+                        <td colspan="3" class="text-center">Grand Total</td>
+                        <td>@detailGrandTotal.ToString("#,##0.00")</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+    <div class="text-center text-muted mt-3"><small>Report generated on @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</small></div>
+</div>

@@ -1,0 +1,270 @@
+@model CashReport
+@{
+    ViewData["Title"] = "Print Cash Report";
+    Layout = null; // No layout for clean print
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Print - Daily Cash Report @Model.ReportDate.ToString("dd-MM-yyyy")</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <style>
+        @@page { -webkit-size: A4 landscape; size: A4 landscape; margin: 8mm 10mm; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; font-size: 10px; color: #000; background: #fff; }
+        .print-only { display: block; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #666; padding: 2px 5px; font-size: 9px; }
+        th { background-color: #555; color: #fff; font-weight: bold; }
+        .section-header { background-color: #333; color: #fff; padding: 4px 8px; font-size: 12px; font-weight: bold; margin-bottom: 0; }
+        .section-header.blue { background-color: #0d6efd; }
+        .section-header.green { background-color: #198754; }
+        .section-header.red { background-color: #dc3545; }
+        .section-header.yellow { background-color: #ffc107; color: #333; }
+        .section-header.cyan { background-color: #0dcaf0; }
+        .row-header { background-color: #e9ecef; font-weight: bold; }
+        .sum-row { background-color: #fff3cd; font-weight: bold; }
+        .total-row { background-color: #d1e7dd; font-weight: bold; font-size: 10px; }
+        .info-row { background-color: #cfe2ff; font-weight: bold; }
+        .danger-row { background-color: #f8d7da; font-weight: bold; }
+        .text-end { text-align: right; }
+        .text-center { text-align: center; }
+        .fw-bold { font-weight: bold; }
+        .net-total { background-color: #d1e7dd; font-size: 11px; font-weight: bold; }
+        .balance-row { background-color: #d1e7dd; font-size: 13px; font-weight: bold; }
+        .card { border: 1px solid #999; margin-bottom: 10px; page-break-inside: avoid; }
+        .card-body { padding: 6px; }
+        .col-half { display: inline-block; width: 49%; vertical-align: top; }
+        .col-third { display: inline-block; width: 32%; vertical-align: top; padding-right: 5px; }
+        .header-bar { text-align: center; border-bottom: 2px solid #333; padding-bottom: 5px; margin-bottom: 8px; }
+        .footer-sig { display: flex; justify-content: space-between; margin-top: 40px; font-size: 11px; }
+        .footer-sig div { text-align: center; min-width: 150px; }
+        .footer-sig .sig-line { border-top: 1px solid #333; padding-top: 4px; margin-top: 25px; }
+        .sub-label { font-size: 8px; color: #555; margin-bottom: 1px; }
+        .field-row { display: flex; justify-content: space-between; margin-bottom: 1px; }
+        .field-label { font-weight: bold; font-size: 9px; }
+        .field-value { text-align: right; font-size: 9px; }
+        @@media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            th, .section-header, .sum-row, .total-row, .info-row, .danger-row, .net-total, .balance-row, .row-header {
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Print Header -->
+    <div class="header-bar">
+        <h2 style="margin:0; font-weight:bold; font-size:16px;">DAILY CASH REPORT</h2>
+        <p style="margin:2px 0; font-size:12px;">Date: <strong>@Model.ReportDate.ToString("dd-MM-yyyy")</strong> (@Model.ReportDate.ToString("dddd"))</p>
+        <p style="margin:0; font-size:10px; color:#666;">Printed: @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</p>
+    </div>
+
+    <!-- Section A: Daily Cash Summary -->
+    <div class="card">
+        <div class="section-header blue">Section A - Daily Cash Summary</div>
+        <div class="card-body">
+            <div style="display:flex; gap:10px;">
+                <!-- OPD -->
+                <div style="flex:1;">
+                    <table>
+                        <tr class="row-header"><th colspan="2" style="background-color:#0dcaf0; text-align:center;">OPD SECTION</th></tr>
+                        <tr><td class="fw-bold">OP CASH</td><td class="text-end">@Model.OpCash.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">OP DISCOUNT</td><td class="text-end">@Model.OpDiscount.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">OP REFUND</td><td class="text-end">@Model.OpRefund.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">OP OUTSTAND</td><td class="text-end">@Model.OpOutstand.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">OP OUTSTAND DIS.</td><td class="text-end">@Model.OpOutstandDis.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">OP OUTSTAND REC.</td><td class="text-end">@Model.OpOutstandRec.ToString("N2")</td></tr>
+                        <tr class="info-row"><td>NET OPD CASH</td><td class="text-end">@((Model.OpCash - Model.OpDiscount - Model.OpRefund - Model.OpOutstand + Model.OpOutstandRec).ToString("N2"))</td></tr>
+                    </table>
+                </div>
+                <!-- IPD -->
+                <div style="flex:1;">
+                    <table>
+                        <tr class="row-header"><th colspan="2" style="background-color:#198754; text-align:center;">IPD SECTION</th></tr>
+                        <tr><td class="fw-bold">IP CASH</td><td class="text-end">@Model.IpCash.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">IP DISCOUNT</td><td class="text-end">@Model.IpDiscount.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">IP REFUND</td><td class="text-end">@Model.IpRefund.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">IP OUTSTAND</td><td class="text-end">@Model.IpOutstand.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">IP OUTSTAND DIS.</td><td class="text-end">@Model.IpOutstandDis.ToString("N2")</td></tr>
+                        <tr><td class="fw-bold">IP OUTSTAND REC.</td><td class="text-end">@Model.IpOutstandRec.ToString("N2")</td></tr>
+                        <tr class="info-row"><td>NET IPD CASH</td><td class="text-end">@((Model.IpCash - Model.IpDiscount - Model.IpRefund - Model.IpOutstand + Model.IpOutstandRec).ToString("N2"))</td></tr>
+                    </table>
+                </div>
+            </div>
+            <!-- Total -->
+            <div class="net-total" style="border:1px solid #999; padding:4px 8px; margin-top:5px; display:flex; justify-content:space-between;">
+                <span>Total Cash (OPD + IPD)</span>
+                <span>@((Model.OpCash - Model.OpDiscount - Model.OpRefund - Model.OpOutstand + Model.OpOutstandRec + Model.IpCash - Model.IpDiscount - Model.IpRefund - Model.IpOutstand + Model.IpOutstandRec).ToString("N2"))</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section B: Transaction Grid -->
+    <div class="card">
+        <div class="section-header">Section B - Transaction Grid</div>
+        <div class="card-body" style="padding:0;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th><th>OPD</th><th>IP</th><th>DUE IP</th><th>DUE OP</th><th>DIS.OP</th><th>DIS.IP</th><th>CANCEL</th><th>REFUND</th><th>CARD</th><th>CHEQUE</th><th>PAYTM</th><th>TRANSFER AC</th><th>TRANSFER HO</th><th>CASH</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var txList = Model.Transactions?.ToList() ?? new List<CashReportTransaction>();
+                        for (int i = 0; i < txList.Count; i++)
+                        {
+                            var tx = txList[i];
+                            <tr>
+                                <td class="text-center">@(i + 1)</td>
+                                <td class="text-end">@tx.Opd.ToString("N2")</td>
+                                <td class="text-end">@tx.Ip.ToString("N2")</td>
+                                <td class="text-end">@tx.DueIp.ToString("N2")</td>
+                                <td class="text-end">@tx.DueOp.ToString("N2")</td>
+                                <td class="text-end">@tx.DisOp.ToString("N2")</td>
+                                <td class="text-end">@tx.DisIp.ToString("N2")</td>
+                                <td class="text-end">@tx.Cancel.ToString("N2")</td>
+                                <td class="text-end">@tx.Refund.ToString("N2")</td>
+                                <td class="text-end">@tx.Card.ToString("N2")</td>
+                                <td class="text-end">@tx.Cheque.ToString("N2")</td>
+                                <td class="text-end">@tx.Paytm.ToString("N2")</td>
+                                <td class="text-end">@tx.TransferAccount.ToString("N2")</td>
+                                <td class="text-end">@tx.TransferHO.ToString("N2")</td>
+                                <td class="text-end">@tx.Cash.ToString("N2")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+                <tfoot>
+                    <tr class="sum-row">
+                        <td class="text-center">SUM</td>
+                        <td class="text-end">@(txList.Sum(t => t.Opd).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.Ip).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.DueIp).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.DueOp).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.DisOp).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.DisIp).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.Cancel).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.Refund).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.Card).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.Cheque).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.Paytm).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.TransferAccount).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.TransferHO).ToString("N2"))</td>
+                        <td class="text-end">@(txList.Sum(t => t.Cash).ToString("N2"))</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    @{
+        var netOpd = Model.OpCash - Model.OpDiscount - Model.OpRefund - Model.OpOutstand + Model.OpOutstandRec;
+        var netIpd = Model.IpCash - Model.IpDiscount - Model.IpRefund - Model.IpOutstand + Model.IpOutstandRec;
+        var netAmt = netOpd + netIpd + Model.TpaAmount;
+        var netCash = netAmt - Model.ByCardPaytm - Model.NeftImpsRtgs - Model.Cheque - Model.ImpsRefund - Model.TransferToAccount - Model.TransferToHO - Model.TpaAmount;
+        var balance = netCash - Model.ShortAmount - Model.AdvanceAmount1 - Model.AdvanceAmount2;
+    }
+
+    <!-- Section D & E side by side -->
+    <div style="display:flex; gap:10px;">
+        <!-- Section D: Staff Collections -->
+        <div class="card" style="flex:1;">
+            <div class="section-header red">Section D - Staff Collections</div>
+            <div class="card-body" style="padding:0;">
+                <table>
+                    <thead><tr><th>Staff Name</th><th>Collected From</th><th>Amount (₹)</th></tr></thead>
+                    <tbody>
+                        @{
+                            var scList = Model.StaffCollections?.ToList() ?? new List<CashReportStaffCollection>();
+                            foreach (var sc in scList)
+                            {
+                                <tr><td>@sc.StaffName</td><td>@sc.CollectedFrom</td><td class="text-end">@sc.Amount.ToString("N2")</td></tr>
+                            }
+                        }
+                    </tbody>
+                    <tfoot><tr class="danger-row"><td colspan="2" class="text-end">Total:</td><td class="text-end">@scList.Sum(s => s.Amount).ToString("N2")</td></tr></tfoot>
+                </table>
+            </div>
+        </div>
+
+        <!-- Section E: Company Wise Outstanding -->
+        <div class="card" style="flex:1;">
+            <div class="section-header yellow">Section E - Company Wise Outstanding</div>
+            <div class="card-body" style="padding:0;">
+                <table>
+                    <thead><tr><th>Company Name</th><th>OP O/S OPD</th><th>IP O/S IPD</th><th>IP O/S DIS.</th><th>IP O/S REC.</th><th>OP O/S REC.</th></tr></thead>
+                    <tbody>
+                        @{
+                            var coList = Model.CompanyOutstandings?.ToList() ?? new List<CashReportCompanyOutstanding>();
+                            foreach (var co in coList)
+                            {
+                                <tr><td class="fw-bold" style="font-size:8px;">@co.CompanyName</td><td class="text-end">@co.OpOsOpd.ToString("N2")</td><td class="text-end">@co.IpOsIpd.ToString("N2")</td><td class="text-end">@co.IpOsDis.ToString("N2")</td><td class="text-end">@co.IpOsRec.ToString("N2")</td><td class="text-end">@co.OpOsRec.ToString("N2")</td></tr>
+                            }
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr class="sum-row">
+                            <td>TOTAL</td>
+                            <td class="text-end">@coList.Sum(c => c.OpOsOpd).ToString("N2")</td>
+                            <td class="text-end">@coList.Sum(c => c.IpOsIpd).ToString("N2")</td>
+                            <td class="text-end">@coList.Sum(c => c.IpOsDis).ToString("N2")</td>
+                            <td class="text-end">@coList.Sum(c => c.IpOsRec).ToString("N2")</td>
+                            <td class="text-end">@coList.Sum(c => c.OpOsRec).ToString("N2")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section F: Summary -->
+    <div class="card">
+        <div class="section-header cyan">Section F - Final Summary</div>
+        <div class="card-body" style="padding:0;">
+            <table>
+                <tr class="info-row"><td style="width:50%;">NET AMOUNT (OPD + IPD + TPA)</td><td class="text-end">@netAmt.ToString("N2")</td></tr>
+                <tr><td>Less: BY CARD/PAYTM</td><td class="text-end">@Model.ByCardPaytm.ToString("N2")</td></tr>
+                <tr><td>Less: NEFT/IMPS/RTGS</td><td class="text-end">@Model.NeftImpsRtgs.ToString("N2")</td></tr>
+                <tr><td>Less: CHEQUE</td><td class="text-end">@Model.Cheque.ToString("N2")</td></tr>
+                <tr><td>Less: IMPS REFUND</td><td class="text-end">@Model.ImpsRefund.ToString("N2")</td></tr>
+                <tr><td>Less: TPA FUND</td><td class="text-end">@Model.TpaAmount.ToString("N2")</td></tr>
+                <tr><td>Less: TRANSFER TO A/C</td><td class="text-end">@Model.TransferToAccount.ToString("N2")</td></tr>
+                <tr><td>Less: TRANSFER TO HO</td><td class="text-end">@Model.TransferToHO.ToString("N2")</td></tr>
+                <tr class="sum-row"><td>NET CASH AMOUNT</td><td class="text-end">@netCash.ToString("N2")</td></tr>
+                <tr><td>Less: SHORT AMOUNT @(Model.ShortAmountUser != null ? "(" + Model.ShortAmountUser + ")" : "")</td><td class="text-end">@Model.ShortAmount.ToString("N2")</td></tr>
+                <tr><td>Less: ADVANCE 1 @(Model.AdvanceDate1?.ToString("dd-MM-yyyy") ?? "")</td><td class="text-end">@Model.AdvanceAmount1.ToString("N2")</td></tr>
+                <tr><td>Less: ADVANCE 2 @(Model.AdvanceDate2?.ToString("dd-MM-yyyy") ?? "")</td><td class="text-end">@Model.AdvanceAmount2.ToString("N2")</td></tr>
+                <tr class="balance-row"><td>BALANCE AMOUNT</td><td class="text-end">@balance.ToString("N2")</td></tr>
+            </table>
+        </div>
+    </div>
+
+    <!-- Signature Footer -->
+    <div class="footer-sig">
+        <div><div class="sig-line">Prepared By</div></div>
+        <div><div class="sig-line">Checked By</div></div>
+        <div><div class="sig-line">Approved By</div></div>
+    </div>
+
+    <!-- Developer Credit Footer -->
+    <div style="text-align:center; margin-top:20px; padding-top:8px; border-top:1px solid #ccc; font-size:9px; color:#888;">
+        Made in <strong>FrontOffice ERP</strong> &nbsp;|&nbsp; Developed By <strong>Chetan</strong>
+    </div>
+
+    <div class="no-print" style="text-align:center; margin-top:15px; padding-top:10px; border-top:1px solid #ddd;">
+        <button onclick="window.print()" style="padding:12px 40px; font-size:16px; cursor:pointer; border:none; background:#dc3545; color:white; border-radius:8px; font-weight:bold; box-shadow:0 2px 5px rgba(0,0,0,0.2);">
+            <i class="fas fa-print" style="margin-right:8px;"></i> Print Report
+        </button>
+        <button onclick="window.close()" style="padding:12px 30px; font-size:14px; cursor:pointer; border:1px solid #999; background:#fff; color:#333; border-radius:8px; margin-left:10px;">
+            <i class="fas fa-times" style="margin-right:5px;"></i> Close
+        </button>
+    </div>
+
+</body>
+</html>

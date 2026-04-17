@@ -1,0 +1,150 @@
+@model IEnumerable<CashReport>
+@{
+    ViewData["Title"] = "Cash Report";
+    var isAdmin = (Context.Session?.GetInt32("IsAdmin") ?? 0) == 1;
+    var canCreate = ViewBag.CanCreate as bool? ?? false;
+    var canEdit = ViewBag.CanEdit as bool? ?? false;
+    var canDelete = ViewBag.CanDelete as bool? ?? false;
+    var canPrint = ViewBag.CanPrint as bool? ?? false;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="fas fa-money-bill-wave me-2"></i>Cash Report</h3>
+    <div class="d-flex gap-2">
+        <div class="input-group" style="max-width: 250px;">
+            <span class="input-group-text"><i class="fas fa-calendar"></i></span>
+            <input type="date" class="form-control" id="reportDatePicker">
+            <button class="btn btn-primary" onclick="openReportForDate()">
+                <i class="fas fa-search"></i>
+            </button>
+        </div>
+        @if (canCreate)
+        {
+            <a href="@Url.Action("Entry", "CashReport")" class="btn btn-success">
+                <i class="fas fa-plus me-2"></i>New Report (Today)
+            </a>
+        }
+        <a href="@Url.Action("DailyCashReport", "CashReport")" class="btn btn-info">
+            <i class="fas fa-file-alt me-2"></i>Daily Cash Report
+        </a>
+
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">
+        <i class="fas fa-check-circle me-2"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-header bg-primary text-white">
+        <i class="fas fa-list me-2"></i>Daily Cash Reports
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>#</th>
+                        <th>Report Date</th>
+                        <th>Net OPD Cash</th>
+                        <th>Net IPD Cash</th>
+                        <th>Total Cash</th>
+                        <th>Created At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Any())
+                    {
+                        int i = 1;
+                        @foreach (var report in Model)
+                        {
+                            var netOpd = report.OpCash - report.OpDiscount - report.OpRefund - report.OpOutstand + report.OpOutstandRec;
+                            var netIpd = report.IpCash - report.IpDiscount - report.IpRefund - report.IpOutstand + report.IpOutstandRec;
+                            var total = netOpd + netIpd;
+                            <tr>
+                                <td>@i</td>
+                                <td><strong>@report.ReportDate.ToString("dd-MM-yyyy")</strong> <small class="text-muted">(@report.ReportDate.ToString("dddd"))</small></td>
+                                <td class="text-end fw-bold text-success">@netOpd.ToString("N2")</td>
+                                <td class="text-end fw-bold text-info">@netIpd.ToString("N2")</td>
+                                <td class="text-end fw-bold text-primary" style="font-size: 1.1rem;">@total.ToString("N2")</td>
+                                <td><small class="text-muted">@report.CreatedAt.ToString("dd-MM-yyyy HH:mm")</small></td>
+                                <td>
+                                    <div class="d-flex gap-1">
+                                        @if (canEdit)
+                                        {
+                                            <a href="@Url.Action("Entry", "CashReport", new { id = report.Id })" class="btn btn-sm btn-outline-primary" title="Edit">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                        }
+                                        @if (canDelete)
+                                        {
+                                            <button class="btn btn-sm btn-outline-danger" onclick="deleteReport(@report.Id)" title="Delete">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        }
+                                        @if (canPrint)
+                                        {
+                                            <a href="@Url.Action("PrintReport", "CashReport", new { id = report.Id })" target="_blank" class="btn btn-sm btn-danger" title="Print Report">
+                                                <i class="fas fa-print me-1"></i>Print
+                                            </a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                            i++;
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="7" class="text-center py-4">
+                                <i class="fas fa-inbox fa-2x text-muted mb-2 d-block"></i>
+                                <span class="text-muted">No cash reports found. Create your first report!</span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // Set default date to today
+    document.getElementById('reportDatePicker').valueAsDate = new Date();
+
+    function openReportForDate() {
+        const dateVal = document.getElementById('reportDatePicker').value;
+        if (!dateVal) {
+            alert('Please select a date.');
+            return;
+        }
+        window.location.href = getBaseUrl() + '/CashReport/Entry?date=' + dateVal;
+    }
+
+    async function deleteReport(id) {
+        if (!confirm('Are you sure you want to delete this cash report? This action cannot be undone.')) return;
+
+        try {
+            const formData = new FormData();
+            formData.append('id', id);
+            const res = await fetch(getBaseUrl() + '/CashReport/DeleteReport', { method: 'POST', body: formData });
+            const result = await res.json();
+            if (result.success) {
+                alert(result.message);
+                window.location.reload();
+            } else {
+                alert(result.message || 'Error deleting report.');
+            }
+        } catch (e) {
+            alert('Error: ' + e.message);
+        }
+    }
+</script>
+}

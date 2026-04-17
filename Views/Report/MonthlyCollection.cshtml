@@ -1,0 +1,176 @@
+@{
+    ViewData["Title"] = ViewBag.ReportTitle ?? "Monthly Collection Report";
+}
+
+<style>
+    @@media print {
+        .no-print { display: none !important; }
+        body { font-size: 11px; }
+        .table { font-size: 10px; }
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+        <h4 class="mb-0"><i class="fas fa-chart-bar me-2 text-primary"></i>@ViewBag.ReportTitle</h4>
+        <div>
+            <a href="/Report/Index" class="btn btn-outline-secondary btn-sm no-print"><i class="fas fa-arrow-left me-1"></i> Back</a>
+            <button onclick="window.print()" class="btn btn-primary btn-sm no-print"><i class="fas fa-print me-1"></i> Print</button>
+        </div>
+    </div>
+
+    <div class="text-center mb-3 d-print-block d-none">
+        <h4>Monthly Collection Report</h4>
+        <h5>@ViewBag.MonthName</h5>
+        <small class="text-muted">Generated on: @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</small>
+    </div>
+
+    <div class="card mb-3 no-print">
+        <div class="card-body bg-light py-2">
+            <form method="get" action="/Report/MonthlyCollection" class="row g-2 align-items-end">
+                <div class="col-auto">
+                    <label class="form-label mb-0 small fw-semibold">Year</label>
+                    <!select name="year" class="form-select form-select-sm">
+                        @for (int y = 2024; y <= 2027; y++)
+                        {
+                            <!option value="@y" @(ViewBag.Year == y ? "selected" : "")>@y</!option>
+                        }
+                    </!select>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label mb-0 small fw-semibold">Month</label>
+                    <!select name="month" class="form-select form-select-sm">
+                        @for (int m = 1; m <= 12; m++)
+                        {
+                            <!option value="@m" @(ViewBag.Month == m ? "selected" : "")>@System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</!option>
+                        }
+                    </!select>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-search me-1"></i> Generate</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-2 mb-3">
+        <div class="col-md-4"><div class="card"><div class="card-body bg-primary bg-opacity-10 text-center py-2"><h6 class="text-primary mb-0">Period</h6><h5 class="mb-0">@ViewBag.MonthName</h5></div></div></div>
+        <div class="col-md-4"><div class="card"><div class="card-body bg-info bg-opacity-10 text-center py-2"><h6 class="text-info mb-0">Days Reported</h6><h5 class="mb-0">@ViewBag.ReportingDays of @ViewBag.DaysInMonth</h5></div></div></div>
+        <div class="col-md-4"><div class="card"><div class="card-body bg-success bg-opacity-10 text-center py-2"><h6 class="text-success mb-0">Status</h6><h5 class="mb-0">@(ViewBag.ReportingDays >= ViewBag.DaysInMonth ? "Complete" : "In Progress")</h5></div></div></div>
+    </div>
+
+    <!-- Payment Mode Summary -->
+    <div class="card mb-3">
+        <div class="card-header bg-light"><h6 class="mb-0"><i class="fas fa-wallet me-1"></i> Payment Mode Summary</h6></div>
+        <div class="card-body py-2">
+            <div class="row g-2 text-center text-white">
+                <div class="col"><div class="p-2 rounded" style="background:#28a745;"><small>Cash</small><br><strong>@(ViewBag.PaymentModes?.CashAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+                <div class="col"><div class="p-2 rounded" style="background:#007bff;"><small>Card</small><br><strong>@(ViewBag.PaymentModes?.CardAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+                <div class="col"><div class="p-2 rounded" style="background:#fd7e14;"><small>Cheque</small><br><strong>@(ViewBag.PaymentModes?.ChequeAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+                <div class="col"><div class="p-2 rounded" style="background:#20c997;"><small>Paytm</small><br><strong>@(ViewBag.PaymentModes?.PaytmAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+                <div class="col"><div class="p-2 rounded" style="background:#6f42c1;"><small>NEFT</small><br><strong>@(ViewBag.PaymentModes?.NeftAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+                <div class="col"><div class="p-2 rounded" style="background:#17a2b8;"><small>Transfer A/C</small><br><strong>@(ViewBag.PaymentModes?.TransferACAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+                <div class="col"><div class="p-2 rounded" style="background:#343a40;"><small>Transfer HO</small><br><strong>@(ViewBag.PaymentModes?.TransferHOAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+                <div class="col"><div class="p-2 rounded" style="background:#dc3545;"><small>TPA</small><br><strong>@(ViewBag.PaymentModes?.TpaAmount?.ToString("#,##0.00") ?? "0.00")</strong></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Summary -->
+    <div class="card mb-3">
+        <div class="card-header bg-light"><h6 class="mb-0"><i class="fas fa-calendar-week me-1"></i> Weekly Summary</h6></div>
+        <div class="card-body p-2">
+            <div style="overflow-x: auto;">
+                <table class="table table-bordered table-sm table-striped mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th class="text-center" style="width:60px;">Week</th><th class="text-center">Days</th>
+                            <th class="text-end">NET OPD</th><th class="text-end">NET IPD</th>
+                            <th class="text-end">Total Cash</th><th class="text-end">TPA</th>
+                            <th class="text-end">Net Amount</th><th class="text-end">Card</th>
+                            <th class="text-end">Cheque</th><th class="text-end">Online</th><th class="text-end">Avg/Day</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (ViewBag.WeeklyData != null)
+                        {
+                            int weekNo = 1;
+                            foreach (var week in ViewBag.WeeklyData)
+                            {
+                                <tr>
+                                    <td class="text-center fw-semibold">Week @weekNo</td>
+                                    <td class="text-center">@week.Days</td>
+                                    <td class="text-end">@(week.NetOPD?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(week.NetIPD?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(week.TotalCash?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(week.TPA?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end fw-bold">@(week.NetAmount?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(week.Card?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(week.Cheque?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(week.Online?.ToString("#,##0.00") ?? "0.00")</td>
+                                    <td class="text-end">@(week.AvgPerDay?.ToString("#,##0.00") ?? "0.00")</td>
+                                </tr>
+                                weekNo++;
+                            }
+                        }
+                        else
+                        {
+                            <tr><td colspan="11" class="text-center text-muted py-3">No weekly data found.</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daily Detail -->
+    <div class="card mb-3">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h6 class="mb-0"><i class="fas fa-calendar-day me-1"></i> Daily Detail</h6>
+            <button class="btn btn-sm btn-outline-secondary no-print" type="button" data-bs-toggle="collapse" data-bs-target="#dailyDetailCollapse">
+                <i class="fas fa-chevron-down me-1"></i> Toggle
+            </button>
+        </div>
+        <div class="collapse show" id="dailyDetailCollapse">
+            <div class="card-body p-2">
+                <div style="overflow-x: auto;">
+                    <table class="table table-bordered table-sm table-striped mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th class="text-center" style="width:50px;">S.No</th><th>Date</th>
+                                <th class="text-end">Net OPD</th><th class="text-end">Net IPD</th>
+                                <th class="text-end">Total Cash</th><th class="text-end">TPA</th>
+                                <th class="text-end">Net Amount</th><th class="text-end">Net Cash</th><th class="text-end">Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (ViewBag.DailyReports != null)
+                            {
+                                int sno = 1;
+                                foreach (var day in ViewBag.DailyReports)
+                                {
+                                    <tr>
+                                        <td class="text-center">@sno</td>
+                                        <td>@Convert.ToDateTime(day.ReportDate).ToString("dd-MMM-yyyy ddd")</td>
+                                        <td class="text-end">@(day.NetOpdCash?.ToString("#,##0.00") ?? "0.00")</td>
+                                        <td class="text-end">@(day.NetIpdCash?.ToString("#,##0.00") ?? "0.00")</td>
+                                        <td class="text-end">@(day.TotalCash?.ToString("#,##0.00") ?? "0.00")</td>
+                                        <td class="text-end">@(day.TpaAmount?.ToString("#,##0.00") ?? "0.00")</td>
+                                        <td class="text-end fw-bold">@(day.NetAmount?.ToString("#,##0.00") ?? "0.00")</td>
+                                        <td class="text-end">@(day.NetCashAmount?.ToString("#,##0.00") ?? "0.00")</td>
+                                        <td class="text-end @(day.BalanceAmount < 0 ? "text-danger" : "text-success")">@(day.BalanceAmount?.ToString("#,##0.00") ?? "0.00")</td>
+                                    </tr>
+                                    sno++;
+                                }
+                            }
+                            else
+                            {
+                                <tr><td colspan="9" class="text-center text-muted py-3">No daily data found.</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

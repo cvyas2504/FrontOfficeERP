@@ -1,0 +1,219 @@
+@using System.Text.Json
+@{
+    ViewData["Title"] = "MIS Dashboard";
+    var dailyData = ViewBag.DailyData as IEnumerable<dynamic>;
+    var topStaff = ViewBag.TopStaff as IEnumerable<dynamic>;
+    var payment = ViewBag.PaymentBreakdown;
+    decimal todayTotal = ViewBag.TodayTotal != null ? (decimal)ViewBag.TodayTotal : 0;
+    decimal todayNetCash = ViewBag.TodayNetCash != null ? (decimal)ViewBag.TodayNetCash : 0;
+    decimal todayBalance = ViewBag.TodayBalance != null ? (decimal)ViewBag.TodayBalance : 0;
+    decimal monthTotal = ViewBag.MonthTotal != null ? (decimal)ViewBag.MonthTotal : 0;
+    decimal monthNetCash = ViewBag.MonthNetCash != null ? (decimal)ViewBag.MonthNetCash : 0;
+    decimal monthBalance = ViewBag.MonthBalance != null ? (decimal)ViewBag.MonthBalance : 0;
+    decimal monthOpdCash = ViewBag.MonthOpdCash != null ? (decimal)ViewBag.MonthOpdCash : 0;
+    decimal monthIpdCash = ViewBag.MonthIpdCash != null ? (decimal)ViewBag.MonthIpdCash : 0;
+    decimal monthCard = ViewBag.MonthCard != null ? (decimal)ViewBag.MonthCard : 0;
+    decimal monthOnline = ViewBag.MonthOnline != null ? (decimal)ViewBag.MonthOnline : 0;
+    decimal monthTpa = ViewBag.MonthTpa != null ? (decimal)ViewBag.MonthTpa : 0;
+    int todayStaff = ViewBag.TodayStaff != null ? (int)ViewBag.TodayStaff : 0;
+    int monthDays = ViewBag.MonthDays != null ? (int)ViewBag.MonthDays : 0;
+}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3><i class="fas fa-chart-pie me-2"></i>MIS Dashboard</h3>
+    <span class="text-muted"><i class="fas fa-calendar me-1"></i>@DateTime.Today.ToString("dd MMM yyyy")</span>
+</div>
+
+<!-- Summary Cards -->
+<div class="row mb-4">
+    <div class="col-xl-2 col-md-4 mb-3">
+        <div class="card bg-primary text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-money-bill-wave fa-2x mb-2"></i>
+                <h5>₹@todayTotal.ToString("N0")</h5>
+                <small>Today Net Amount</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-2 col-md-4 mb-3">
+        <div class="card bg-success text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-coins fa-2x mb-2"></i>
+                <h5>₹@todayNetCash.ToString("N0")</h5>
+                <small>Today Net Cash</small>
+            </div>
+        </div>
+    <div class="col-xl-2 col-md-4 mb-3">
+        <div class="card bg-warning text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-balance-scale fa-2x mb-2"></i>
+                <h5>₹@todayBalance.ToString("N0")</h5>
+                <small>Today Balance</small>
+            </div>
+        </div>
+    <div class="col-xl-2 col-md-4 mb-3">
+        <div class="card bg-info text-white shadow-sm">
+            <div class="card-body text-center p-3">
+                <i class="fas fa-calendar-check fa-2x mb-2"></i>
+                <h5>₹@monthTotal.ToString("N0")</h5>
+                <small>Month Net Amount</small>
+            </div>
+        </div>
+    <div class="col-xl-2 col-md-4 mb-3">
+        <div class="card border-success shadow-sm">
+            <div class="card-header bg-success text-white py-1"><small>Month Net Cash</small></div>
+            <div class="card-body text-center p-2"><h5 class="text-success mb-0">₹@monthNetCash.ToString("N0")</h5></div>
+        </div>
+    <div class="col-xl-2 col-md-4 mb-3">
+        <div class="card border-warning shadow-sm">
+            <div class="card-header bg-warning text-dark py-1"><small>Month Balance</small></div>
+            <div class="card-body text-center p-2"><h5 class="text-warning mb-0">₹@monthBalance.ToString("N0")</h5></div>
+        </div>
+</div>
+
+<!-- OPD / IPD / TPA -->
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <div class="card border-primary shadow-sm">
+            <div class="card-header bg-primary text-white py-2"><i class="fas fa-hospital me-2"></i>NET OPD Cash (Month)</div>
+            <div class="card-body text-center"><h4 class="text-primary">₹@monthOpdCash.ToString("N2")</h4></div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card border-success shadow-sm">
+            <div class="card-header bg-success text-white py-2"><i class="fas fa-bed me-2"></i>NET IPD Cash (Month)</div>
+            <div class="card-body text-center"><h4 class="text-success">₹@monthIpdCash.ToString("N2")</h4></div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card border-info shadow-sm">
+            <div class="card-header bg-info text-white py-2"><i class="fas fa-credit-card me-2"></i>Card/Paytm (Month)</div>
+            <div class="card-body text-center"><h4 class="text-info">₹@monthCard.ToString("N2")</h4></div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card border-warning shadow-sm">
+            <div class="card-header bg-warning text-dark py-2"><i class="fas fa-mobile-alt me-2"></i>Online/Transfer (Month)</div>
+            <div class="card-body text-center"><h4 class="text-warning">₹@monthOnline.ToString("N2")</h4></div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Daily Collection Chart Area -->
+    <div class="col-lg-8 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white"><i class="fas fa-chart-bar me-2"></i>Daily Collection Trend (Last 30 Days)</div>
+            <div class="card-body">
+                <div style="height:300px; overflow-x:auto;">
+                    <canvas id="dailyChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Mode Breakdown -->
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white"><i class="fas fa-pie-chart me-2"></i>Payment Modes (Month)</div>
+            <div class="card-body">
+                @if (payment != null)
+                {
+                    var pType = payment.GetType();
+                    var cashVal = (decimal)(pType.GetProperty("Cash")?.GetValue(payment) ?? 0m);
+                    var chequeVal = (decimal)(pType.GetProperty("ChequeDD")?.GetValue(payment) ?? 0m);
+                    var cardVal = (decimal)(pType.GetProperty("CardDC")?.GetValue(payment) ?? 0m);
+                    var paytmVal = (decimal)(pType.GetProperty("Paytm")?.GetValue(payment) ?? 0m);
+                    var neftVal = (decimal)(pType.GetProperty("NeftIMPS")?.GetValue(payment) ?? 0m);
+                    var acVal = (decimal)(pType.GetProperty("TransferAC")?.GetValue(payment) ?? 0m);
+                    var hoVal = (decimal)(pType.GetProperty("TransferHO")?.GetValue(payment) ?? 0m);
+                    var tpaVal = (decimal)(pType.GetProperty("TPA")?.GetValue(payment) ?? 0m);
+                    var total = cashVal + chequeVal + cardVal + paytmVal + neftVal + acVal + hoVal + tpaVal;
+
+                    var modes = new[] {
+                        new { Name = "OPD+IPD Cash", Value = cashVal, Color = "success" },
+                        new { Name = "Card/Paytm", Value = cardVal, Color = "primary" },
+                        new { Name = "Cheque", Value = chequeVal, Color = "info" },
+                        new { Name = "NEFT/IMPS", Value = neftVal, Color = "warning" },
+                        new { Name = "Transfer A/C", Value = acVal, Color = "secondary" },
+                        new { Name = "Transfer HO", Value = hoVal, Color = "dark" },
+                        new { Name = "TPA", Value = tpaVal, Color = "danger" }
+                    };
+                    foreach (var m in modes)
+                    {
+                        var pct = total > 0 ? (m.Value / total * 100) : 0;
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between"><small>@m.Name</small><small>₹@m.Value.ToString("N2") (@pct.ToString("F1")%)</small></div>
+                            <div class="progress" style="height:8px;"><div class="progress-bar bg-@m.Color" style="width:@pct%"></div></div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top Staff -->
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-success text-white"><i class="fas fa-trophy me-2"></i>Staff Collections (Month)</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped mb-0">
+                        <thead class="table-light"><tr><th>#</th><th>Staff Name</th><th class="text-end">Total</th></tr></thead>
+                        <tbody>
+                            @{ int rank = 1; }
+                            @if (topStaff != null)
+                            {
+                                foreach (var s in topStaff)
+                                {
+                                    var name = (string)(s?.GetType().GetProperty("StaffName")?.GetValue(s) ?? "");
+                                    var staffTotal = (decimal)(s?.GetType().GetProperty("Total")?.GetValue(s) ?? 0m);
+                                    var badge = rank <= 3 ? "bg-warning text-dark" : "bg-secondary";
+                                    <tr><td><span class="badge @badge">@rank</span></td><td>@name</td><td class="text-end fw-bold">₹@staffTotal.ToString("N2")</td></tr>
+                                    rank++;
+                                }
+                            }
+                            @if (rank == 1)
+                            {
+                                <tr><td colspan="3" class="text-center text-muted py-3">No staff collection data this month</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    const dailyData = @Html.Raw(JsonSerializer.Serialize(ViewBag.DailyData ?? new List<object>()));
+    const labels = dailyData.map(d => new Date(d.entryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }));
+    const values = dailyData.map(d => d.total);
+
+    new Chart(document.getElementById('dailyChart'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Daily Collection',
+                data: values,
+                backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                borderColor: 'rgba(13, 110, 253, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString() } },
+                x: { ticks: { maxRotation: 45 } }
+            }
+        }
+    });
+</script>
+}

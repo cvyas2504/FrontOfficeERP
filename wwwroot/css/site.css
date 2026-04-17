@@ -1,0 +1,251 @@
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f6f9; }
+.card { border: none; border-radius: 12px; }
+.card-header { border-radius: 12px 12px 0 0 !important; font-weight: 600; }
+.table th { font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; }
+.btn { border-radius: 8px; }
+.list-group-item { border-left: 3px solid transparent; transition: all 0.2s; }
+.list-group-item:hover { background-color: #343a40 !important; border-left: 3px solid #0d6efd; }
+.list-group-item.active { border-left: 3px solid #0d6efd; }
+.sidebar-heading { font-weight: 700; letter-spacing: 0.5px; font-size: 0.75rem; text-transform: uppercase; }
+#chatMessages { font-size: 14px; }
+.chat-msg { margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; max-width: 80%; word-wrap: break-word; }
+.chat-msg.sent { background: #007bff; color: white; margin-left: auto; }
+.chat-msg.received { background: #e9ecef; color: #333; }
+.chat-sender { font-size: 11px; font-weight: 600; margin-bottom: 2px; }
+.chat-time { font-size: 10px; opacity: 0.7; }
+
+/* Chat Widget States */
+#chatBox.chat-state-open { display: flex !important; }
+#chatBox.chat-state-minimized { display: flex !important; }
+#chatBox.chat-state-closed { display: none !important; }
+#chatBody.chat-body-hidden { display: none !important; height: 0 !important; overflow: hidden; }
+#chatBody.chat-body-visible { display: flex !important; height: 420px !important; }
+#btnMinMax { position: relative; z-index: 10001; cursor: pointer; }
+.stat-card { transition: transform 0.2s; }
+.stat-card:hover { transform: translateY(-5px); }
+.modal-backdrop { z-index: 1050 !important; }
+.form-label { font-weight: 600; color: #495057; }
+
+/* Online Users */
+.online-user-item { cursor: default; transition: background 0.15s; border-radius: 6px; }
+.online-user-item:hover { background: #e9ecef; }
+
+/* =====================================================
+   CHAT NOTIFICATION STYLES
+   ===================================================== */
+
+/* --- Sidebar Navbar Unread Badge (pulsing red) --- */
+.nav-chat-unread-badge {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    background: #dc3545;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    min-width: 20px;
+    height: 20px;
+    line-height: 20px;
+    text-align: center;
+    border-radius: 10px;
+    padding: 0 5px;
+    animation: navBadgePulse 2s ease-in-out infinite;
+    z-index: 10;
+    pointer-events: none;
+}
+
+@keyframes navBadgePulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.5); }
+    50% { transform: scale(1.15); box-shadow: 0 0 8px 3px rgba(220, 53, 69, 0.4); }
+}
+
+/* --- Toast Notification (slide in from right) --- */
+.chat-toast {
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+    padding: 14px 16px;
+    min-width: 320px;
+    max-width: 380px;
+    pointer-events: auto;
+    position: relative;
+    overflow: hidden;
+    border-left: 4px solid #007bff;
+}
+
+.chat-toast-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #007bff, #0056b3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 16px;
+    flex-shrink: 0;
+    margin-right: 12px;
+}
+
+.chat-toast-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.chat-toast-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: #212529;
+    margin-bottom: 2px;
+}
+
+.chat-toast-body {
+    font-size: 12px;
+    color: #6c757d;
+}
+
+.chat-toast-action {
+    display: inline-block;
+    background: #007bff;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 20px;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.2s;
+    margin-left: 10px;
+    pointer-events: auto;
+}
+
+.chat-toast-action:hover {
+    background: #0056b3;
+    color: #fff;
+    text-decoration: none;
+}
+
+.chat-toast-close {
+    position: absolute;
+    top: 6px;
+    right: 10px;
+    background: none;
+    border: none;
+    font-size: 18px;
+    color: #adb5bd;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    pointer-events: auto;
+    transition: color 0.2s;
+}
+
+.chat-toast-close:hover {
+    color: #495057;
+}
+
+/* Toast animation */
+.notification-enter {
+    animation: toastSlideIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.notification-exit {
+    animation: toastSlideOut 0.35s ease-in forwards;
+}
+
+@keyframes toastSlideIn {
+    from { opacity: 0; transform: translateX(120%); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes toastSlideOut {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(120%); }
+}
+
+/* --- Chat Page: Unread separator --- */
+.chat-unread-separator {
+    display: flex;
+    align-items: center;
+    margin: 12px 0;
+    gap: 10px;
+}
+
+.chat-unread-separator-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(to right, transparent, #ffc107, transparent);
+}
+
+.chat-unread-separator-text {
+    font-size: 11px;
+    font-weight: 600;
+    color: #ffc107;
+    background: #f8f9fa;
+    padding: 2px 10px;
+    border-radius: 10px;
+    border: 1px solid #ffc107;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+/* --- Chat Page: Unread message highlight (amber left border) --- */
+.chat-msg-unread {
+    border-left: 4px solid #ffc107 !important;
+    box-shadow: 0 2px 8px rgba(255, 193, 7, 0.15);
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.chat-msg-unread:hover {
+    border-left-color: #ff9800;
+    box-shadow: 0 2px 12px rgba(255, 152, 0, 0.25);
+}
+
+/* --- Chat Page: New message banner --- */
+#chatNewMsgBanner button {
+    box-shadow: 0 4px 15px rgba(0, 123, 255, 0.4);
+    animation: bannerBounce 0.4s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+#chatNewMsgBanner button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 20px rgba(0, 123, 255, 0.5);
+}
+
+@keyframes bannerBounce {
+    0% { opacity: 0; transform: translateY(20px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Chat Page: Sound toggle button --- */
+#chatSoundToggle {
+    border-radius: 50% !important;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 !important;
+    font-size: 14px;
+    transition: all 0.2s;
+}
+
+#chatSoundToggle:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+#chatSoundToggle .fa-bell-slash {
+    opacity: 0.5;
+}
+
+/* --- Chat Widget: Pulse animation --- */
+@keyframes chatPulse {
+    0% { transform: scale(1); opacity:1; }
+    50% { transform: scale(1.3); opacity:0.8; }
+    100% { transform: scale(1); opacity:1; }
+}
+#chatToggleBtn:focus { box-shadow: 0 0 0 3px rgba(13,110,253,0.5) !important; }
