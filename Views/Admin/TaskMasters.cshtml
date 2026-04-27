@@ -81,12 +81,30 @@
         document.getElementById('taskCategory').value=cat;
         document.getElementById('taskPriority').value=pri;
         document.getElementById('taskActive').checked=active;
+        new bootstrap.Modal(document.getElementById('taskModal')).show();
     }
     $('#taskForm').submit(async function(e){
-        e.preventDefault();const id=$('#taskId').val();const data=new FormData(this);
+        e.preventDefault();
+        var saveBtn = $(this).find('button[type=submit]');
+        saveBtn.prop('disabled',true).html('<i class="fas fa-spinner fa-spin me-1"></i>Saving...');
+        const id=$('#taskId').val();
+        const data=new FormData(this);
         const url=id==0?baseUrl+'/Admin/CreateTaskMaster':baseUrl+'/Admin/EditTaskMaster';
-        await fetch(url,{method:'POST',body:data});
-        $('#taskModal').modal('hide');location.reload();
+        try {
+            const res=await fetch(url,{method:'POST',body:data});
+            if(!res.ok){alert('Server error: '+res.status);saveBtn.prop('disabled',false).text('Save');return;}
+            const result=await res.json();
+            if(result.success){
+                $('#taskModal').modal('hide');
+                location.reload();
+            } else {
+                alert('Error: '+(result.message||'Unknown error'));
+                saveBtn.prop('disabled',false).text('Save');
+            }
+        } catch(err) {
+            alert('Network error: '+err.message);
+            saveBtn.prop('disabled',false).text('Save');
+        }
     });
 </script>
 }

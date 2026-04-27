@@ -158,12 +158,6 @@
                             <th style="min-width:90px;">DIS.IP</th>
                             <th style="min-width:90px;">CANCEL</th>
                             <th style="min-width:90px;">REFUND</th>
-                            <th style="min-width:90px;">CARD</th>
-                            <th style="min-width:90px;">CHEQUE</th>
-                            <th style="min-width:90px;">PAYTM</th>
-                            <th style="min-width:110px;">TRANSFER AC</th>
-                            <th style="min-width:110px;">TRANSFER HO</th>
-                            <th style="min-width:90px;">CASH</th>
                         </tr>
                     </thead>
                     <tbody id="transactionBody">
@@ -182,12 +176,6 @@
                                     <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="DisIp" value="@tx.DisIp" step="0.01" /></td>
                                     <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Cancel" value="@tx.Cancel" step="0.01" /></td>
                                     <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Refund" value="@tx.Refund" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Card" value="@tx.Card" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Cheque" value="@tx.Cheque" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Paytm" value="@tx.Paytm" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="TransferAccount" value="@tx.TransferAccount" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="TransferHO" value="@tx.TransferHO" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Cash" value="@tx.Cash" step="0.01" /></td>
                                 </tr>
                             }
                         }
@@ -203,12 +191,6 @@
                             <td class="text-end" id="txSumDisIp">0.00</td>
                             <td class="text-end" id="txSumCancel">0.00</td>
                             <td class="text-end" id="txSumRefund">0.00</td>
-                            <td class="text-end" id="txSumCard">0.00</td>
-                            <td class="text-end" id="txSumCheque">0.00</td>
-                            <td class="text-end" id="txSumPaytm">0.00</td>
-                            <td class="text-end" id="txSumTransferAccount">0.00</td>
-                            <td class="text-end" id="txSumTransferHO">0.00</td>
-                            <td class="text-end" id="txSumCash">0.00</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -341,6 +323,13 @@
     </div>
 
     <!-- ==================== SECTION E: COMPANY WISE OUTSTANDING ==================== -->
+    @{
+        var coOpOsOpdTotal = Model.CompanyOutstandings?.Sum(co => co.OpOsOpd) ?? 0;
+        var coIpOsIpdTotal = Model.CompanyOutstandings?.Sum(co => co.IpOsIpd) ?? 0;
+        var coIpOsDisTotal = Model.CompanyOutstandings?.Sum(co => co.IpOsDis) ?? 0;
+        var coIpOsRecTotal = Model.CompanyOutstandings?.Sum(co => co.IpOsRec) ?? 0;
+        var coOpOsRecTotal = Model.CompanyOutstandings?.Sum(co => co.OpOsRec) ?? 0;
+    }
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-warning text-dark d-flex justify-content-between align-items-center">
             <span><i class="fas fa-building me-2"></i>Section E - Company Wise Outstanding</span>
@@ -368,14 +357,15 @@
                             foreach (var co in coList)
                             {
                                 <tr class="co-row">
-                                    <td><select class="form-select form-select-sm co-company-select" style="min-width:160px;">
+                                    <td><select class="form-select form-select-sm co-company-select" style="min-width:160px;" data-saved-company="@co.CompanyName">
                                             <option value="">-- Select Company --</option>
+                                            <option value="@co.CompanyName" selected>@co.CompanyName</option>
                                         </select></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsOpd" value="@co.OpOsOpd" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsIpd" value="@co.IpOsIpd" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsDis" value="@co.IpOsDis" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsRec" value="@co.IpOsRec" step="0.01" /></td>
-                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsRec" value="@co.OpOsRec" step="0.01" /></td>
+                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsOpd" value="@co.OpOsOpd" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsIpd" value="@co.IpOsIpd" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsDis" value="@co.IpOsDis" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsRec" value="@co.IpOsRec" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+                                    <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsRec" value="@co.OpOsRec" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
                                     <td class="text-center"><button type="button" class="btn btn-sm btn-danger" onclick="removeCompanyRow(this)" title="Remove Row"><i class="fas fa-times"></i></button></td>
                                 </tr>
                             }
@@ -384,11 +374,11 @@
                     <tfoot class="table-warning fw-bold">
                         <tr>
                             <td>TOTAL</td>
-                            <td class="text-end" id="coTotalOpOsOpd">0.00</td>
-                            <td class="text-end" id="coTotalIpOsIpd">0.00</td>
-                            <td class="text-end" id="coTotalIpOsDis">0.00</td>
-                            <td class="text-end" id="coTotalIpOsRec">0.00</td>
-                            <td class="text-end" id="coTotalOpOsRec">0.00</td>
+                            <td class="text-end" id="coTotalOpOsOpd">@coOpOsOpdTotal.ToString("0.00")</td>
+                            <td class="text-end" id="coTotalIpOsIpd">@coIpOsIpdTotal.ToString("0.00")</td>
+                            <td class="text-end" id="coTotalIpOsDis">@coIpOsDisTotal.ToString("0.00")</td>
+                            <td class="text-end" id="coTotalIpOsRec">@coIpOsRecTotal.ToString("0.00")</td>
+                            <td class="text-end" id="coTotalOpOsRec">@coOpOsRecTotal.ToString("0.00")</td>
                             <td></td>
                         </tr>
                     </tfoot>
@@ -900,9 +890,10 @@
     // ==================== SECTION B → SECTION A AUTO-LINK ====================
     // Section B totals automatically fill Section A fields:
     //   OPD SUM  → NET OPD CASH (direct)    IP SUM  → NET IPD CASH (direct)
-    //   DUE OP   → OP OUTSTAND              DUE IP  → IP OUTSTAND
     //   DIS.OP   → OP DISCOUNT              DIS.IP  → IP DISCOUNT
     //   CANCEL   → OP REFUND                REFUND  → IP REFUND
+    // OP/IP OUTSTAND are synced from Section E company totals:
+    //   Sum of OP O/S OPD → OP OUTSTAND     Sum of IP O/S IPD → IP OUTSTAND
     // OP CASH = NET OPD CASH + OP DISCOUNT + OP REFUND + OP OUTSTAND - OP OUTSTAND REC
     // IP CASH = NET IPD CASH + IP DISCOUNT + IP REFUND + IP OUTSTAND - IP OUTSTAND REC
     // OP/IP OUTSTAND DIS./REC. remain manual entry.
@@ -917,16 +908,16 @@
 
     function pushSectionBtoSectionA() {
         // Map Section B column → Section A field
-        // Note: OPD & IP are NOT pushed to OpCash/IpCash — they go to NET OPD/IPD CASH instead
+        // Note: OPD & IP go to NET OPD/IPD CASH (not OpCash/IpCash)
+        // Note: OP/IP OUTSTAND are synced from Section E (OP O/S OPD / IP O/S IPD totals)
+        //       NOT from Section B DUE OP / DUE IP
         const mapping = {
-            // 'Opd':      'OpCash',  // REMOVED — Section B OPD now links to NET OPD CASH
             'DisOp':    'OpDiscount',
             'Cancel':   'OpRefund',
-            'DueOp':    'OpOutstand',
-            // 'Ip':       'IpCash',  // REMOVED — Section B IP now links to NET IPD CASH
+            // 'DueOp':  'OpOutstand',  // REMOVED — Section E OP O/S OPD total syncs to OP OUTSTAND
             'DisIp':    'IpDiscount',
             'Refund':   'IpRefund',
-            'DueIp':    'IpOutstand'
+            // 'DueIp':  'IpOutstand',  // REMOVED — Section E IP O/S IPD total syncs to IP OUTSTAND
         };
         // Get Section B OPD and IP sums for NET OPD/IPD CASH
         const netOpdFromSectionB = getTxColSum('Opd');
@@ -944,7 +935,7 @@
     }
 
     function recalcTransactionTotals() {
-        const cols = ['Opd', 'Ip', 'DueIp', 'DueOp', 'DisOp', 'DisIp', 'Cancel', 'Refund', 'Card', 'Cheque', 'Paytm', 'TransferAccount', 'TransferHO', 'Cash'];
+        const cols = ['Opd', 'Ip', 'DueIp', 'DueOp', 'DisOp', 'DisIp', 'Cancel', 'Refund'];
         cols.forEach(col => {
             const sum = getTxColSum(col);
             const el = document.getElementById('txSum' + col);
@@ -971,12 +962,6 @@
             <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="DisIp" value="0" step="0.01" /></td>
             <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Cancel" value="0" step="0.01" /></td>
             <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Refund" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Card" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Cheque" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Paytm" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="TransferAccount" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="TransferHO" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end tx-input" data-col="Cash" value="0" step="0.01" /></td>
         `;
         tbody.appendChild(row);
         // Attach input listeners to new row
@@ -1053,23 +1038,44 @@
     }
 
     // ==================== SECTION E: COMPANY DROPDOWN + ADD/REMOVE ROW ====================
-    // Company list loaded directly from server (no API call needed)
-    const companyMasterList = @Html.Raw(Json.Serialize(ViewBag.CompanyList as List<string> ?? new List<string>()));
-    const savedCompanies = @Html.Raw(Json.Serialize(Model.CompanyOutstandings?.Select(co => co.CompanyName) ?? new List<string>()));
+    // Company list loaded via AJAX from Company Master (always fresh data)
+    let companyMasterList = [];
+
+    // Load company list from server via AJAX
+    async function loadCompanyMasterList() {
+        try {
+            const res = await fetch(baseUrl + '/CashReport/GetCompanyList');
+            if (res.ok) {
+                companyMasterList = await res.json();
+            }
+        } catch (e) {
+            console.error('Failed to load company list:', e);
+        }
+    }
 
     function populateCompanyDropdown(sel, selectedValue) {
-        const current = selectedValue || '';
+        // Use data-saved-company attribute as primary source, then fallback to parameter
+        const current = sel.dataset.savedCompany || selectedValue || '';
         sel.innerHTML = '<option value="">-- Select Company --</option>';
+        let matched = false;
         companyMasterList.forEach(name => {
             const opt = document.createElement('option');
             opt.value = name;
             opt.textContent = name;
-            if (name === current) opt.selected = true;
+            if (name === current) { opt.selected = true; matched = true; }
             sel.appendChild(opt);
         });
+        // If saved company not in master list, still add it so it displays on edit
+        if (current && !matched) {
+            const opt = document.createElement('option');
+            opt.value = current;
+            opt.textContent = current;
+            opt.selected = true;
+            sel.appendChild(opt);
+        }
     }
 
-    function addCompanyRow() {
+    async function addCompanyRow() {
         const tbody = document.getElementById('companyBody');
         const row = document.createElement('tr');
         row.className = 'co-row';
@@ -1077,14 +1083,16 @@
             <td><select class="form-select form-select-sm co-company-select" style="min-width:160px;">
                     <option value="">-- Select Company --</option>
                 </select></td>
-            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsOpd" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsIpd" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsDis" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsRec" value="0" step="0.01" /></td>
-            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsRec" value="0" step="0.01" /></td>
-            <td class="text-center"><button type="button" class="btn btn-sm btn-danger" onclick="removeCompanyRow(this)" title="Remove Row"><i class=\"fas fa-times\"></i></button></td>
+            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsOpd" value="0" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsIpd" value="0" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsDis" value="0" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="IpOsRec" value="0" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+            <td><input type="number" class="form-control form-control-sm text-end co-input" data-col="OpOsRec" value="0" step="0.01" oninput="recalcCompanyTotals()" onchange="recalcCompanyTotals()" /></td>
+            <td class="text-center"><button type="button" class="btn btn-sm btn-danger" onclick="removeCompanyRow(this)" title="Remove Row"><i class="fas fa-times"></i></button></td>
         `;
         tbody.appendChild(row);
+        // Reload company list to get latest data before populating dropdown
+        await loadCompanyMasterList();
         const sel = row.querySelector('.co-company-select');
         populateCompanyDropdown(sel);
         recalcCompanyTotals();
@@ -1100,16 +1108,44 @@
 
     // ==================== SECTION E: COMPANY OUTSTANDING ====================
     function recalcCompanyTotals() {
-        const cols = ['OpOsOpd', 'IpOsIpd', 'IpOsDis', 'IpOsRec', 'OpOsRec'];
-        cols.forEach(col => {
-            let sum = 0;
-            document.querySelectorAll(`.co-input[data-col="${col}"]`).forEach(input => {
-                sum += parseFloat(input.value) || 0;
+        try {
+            const cols = ['OpOsOpd', 'IpOsIpd', 'IpOsDis', 'IpOsRec', 'OpOsRec'];
+            const totals = {};
+            const colMap = { OpOsOpd: 'coTotalOpOsOpd', IpOsIpd: 'coTotalIpOsIpd', IpOsDis: 'coTotalIpOsDis', IpOsRec: 'coTotalIpOsRec', OpOsRec: 'coTotalOpOsRec' };
+            cols.forEach(col => { totals[col] = 0; });
+
+            // Sum all company rows per column
+            document.querySelectorAll('.co-row').forEach(row => {
+                cols.forEach(col => {
+                    const input = row.querySelector(`.co-input[data-col="${col}"]`);
+                    totals[col] += parseFloat(input?.value) || 0;
+                });
             });
-            const map = { OpOsOpd: 'coTotalOpOsOpd', IpOsIpd: 'coTotalIpOsIpd', IpOsDis: 'coTotalIpOsDis', IpOsRec: 'coTotalIpOsRec', OpOsRec: 'coTotalOpOsRec' };
-            const el = document.getElementById(map[col]);
-            if (el) el.textContent = fmt(sum);
-        });
+
+            // Update TOTAL footer row
+            cols.forEach(col => {
+                const el = document.getElementById(colMap[col]);
+                if (el) el.textContent = fmt(totals[col]);
+            });
+
+            // SYNC Section E totals to Section A:
+            // Sum of OP O/S OPD -> OP OUTSTAND in Section A
+            // Sum of IP O/S IPD -> IP OUTSTAND in Section A
+            const opOutstandEl = document.getElementById('OpOutstand');
+            const opOutstandVal = document.getElementById('OpOutstand_val');
+            if (opOutstandEl) opOutstandEl.value = totals.OpOsOpd.toFixed(2);
+            if (opOutstandVal) opOutstandVal.value = totals.OpOsOpd.toFixed(2);
+
+            const ipOutstandEl = document.getElementById('IpOutstand');
+            const ipOutstandVal = document.getElementById('IpOutstand_val');
+            if (ipOutstandEl) ipOutstandEl.value = totals.IpOsIpd.toFixed(2);
+            if (ipOutstandVal) ipOutstandVal.value = totals.IpOsIpd.toFixed(2);
+
+            // Recalculate Section A with updated outstand values
+            recalcSectionA();
+        } catch (err) {
+            console.error('recalcCompanyTotals error:', err);
+        }
     }
 
     // ==================== SECTION F: CALCULATIONS ====================
@@ -1290,7 +1326,7 @@
     }
 
     // ==================== EVENT BINDINGS ====================
-    document.addEventListener('DOMContentLoaded', function() {
+    document.addEventListener('DOMContentLoaded', async function() {
         // Section A manual fields auto-recalc (OP/IP OUTSTAND DIS./REC.)
         document.querySelectorAll('.cash-input').forEach(input => {
             input.addEventListener('input', () => recalcSectionA());
@@ -1313,17 +1349,23 @@
         });
         recalcStaffCollections();
 
-        // Section E auto-recalc
+        // Section E auto-recalc (both input and change events for reliability)
         document.addEventListener('input', function(e) {
             if (e.target.classList.contains('co-input')) recalcCompanyTotals();
         });
-        recalcCompanyTotals();
-
-        // Populate Section E dropdowns immediately (no API call)
-        const savedCompanies2 = @Html.Raw(Json.Serialize(Model.CompanyOutstandings?.Select(co => co.CompanyName) ?? new List<string>()));
-        document.querySelectorAll('.co-company-select').forEach((sel, i) => {
-            populateCompanyDropdown(sel, savedCompanies2[i] || '');
+        document.addEventListener('change', function(e) {
+            if (e.target.classList.contains('co-input')) recalcCompanyTotals();
         });
+
+        // Populate Section E dropdowns via AJAX (loads latest companies from Company Master)
+        await loadCompanyMasterList();
+        document.querySelectorAll('.co-company-select').forEach((sel) => {
+            // populateCompanyDropdown reads data-saved-company attribute for the saved value
+            populateCompanyDropdown(sel);
+        });
+
+        // Initial Section E totals calculation (after dropdowns are populated)
+        recalcCompanyTotals();
 
         // Section F auto-recalc — delegated event on document (catches ALL input changes live)
         // recalcSectionA() → recalcSectionF(netOpd, netIpd) → NET AMOUNT = OPD + IPD + TPA

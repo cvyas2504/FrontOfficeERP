@@ -124,8 +124,9 @@
 <script>
     let currentEntryId = null;
     const bs = window.baseUrl || '';
-    const loginUserName = '@(ViewBag.LoginUserName?.Replace("'", "\\'") ?? "")';
-    const loginIsAdmin = @(ViewBag.LoginIsAdmin ? "true" : "false");
+    // Use global loginUserName set in _Layout.cshtml (properly JSON-encoded from session)
+    const loginUserName = window.loginUserName || '';
+    const loginIsAdmin = window.loginIsAdmin || false;
     const canCreate = @(ViewBag.CanCreate ? "true" : "false");
     const canEdit = @(ViewBag.CanEdit ? "true" : "false");
     const canDelete = @(ViewBag.CanDelete ? "true" : "false");
@@ -190,7 +191,8 @@
     function showAddStaffForm() {
         document.getElementById('editStaffId').value = '0';
         document.getElementById('staffModalTitle').innerHTML = '<i class="fas fa-user-plus me-2"></i>' + (canCreate ? 'Add Staff Entry' : 'Add My Entry');
-        document.getElementById('staffName').value = canCreate ? '' : loginUserName;
+        // Always auto-fill logged-in user's name; admin/creator can still change it
+        document.getElementById('staffName').value = loginUserName;
         document.getElementById('staffName').readOnly = !canCreate && !canEdit;
         document.getElementById('staffName').classList.toggle('bg-light', !canCreate && !canEdit);
         ['opdReceipts','opdCash','opdDiscount','opdRefund','ipdReceipts','ipdCash','ipdDiscount','ipdRefund',

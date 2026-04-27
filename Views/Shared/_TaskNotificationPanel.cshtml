@@ -1,0 +1,305 @@
+<!-- Task Notification Bell + Dropdown — Add inside navbar near logout button -->
+<div class="dropdown" id="taskNotifDropdown">
+    <button class="btn btn-sm position-relative" onclick="toggleNotifPanel()" id="notifBellBtn"
+            title="Task Notifications" style="color:rgba(255,255,255,0.7); background:none; border:none; font-size:18px; padding:6px 10px;">
+        <i class="fas fa-bell"></i>
+        <span id="taskNotifBadge" style="display:none; position:absolute; top:0; right:2px;
+              background:#ef4444; color:#fff; font-size:9px; font-weight:bold; min-width:16px; height:16px;
+              border-radius:8px; align-items:center; justify-content:center; padding:0 4px;">0</span>
+    </button>
+
+    <!-- Notification Dropdown -->
+    <div id="taskNotifPanel" style="display:none; position:absolute; right:0; top:calc(100% + 8px);
+         width:380px; max-height:480px; background:rgba(30,30,40,0.97); border-radius:14px;
+         box-shadow:0 12px 40px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.08);
+         z-index:10001; overflow:hidden; backdrop-filter:blur(20px);">
+
+        <!-- Header -->
+        <div style="padding:14px 16px; border-bottom:1px solid rgba(255,255,255,0.08);
+             display:flex; align-items:center; justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:8px;">
+                <i class="fas fa-bell" style="color:#6c5ce7; font-size:15px;"></i>
+                <span style="font-weight:600; color:#fff; font-size:14px;">Notifications</span>
+                <span id="notifHeaderCount" style="font-size:11px; color:#6c5ce7; font-weight:600;"></span>
+            </div>
+            <button onclick="markAllTaskNotifRead()" style="border:none; background:none; color:#a855f7;
+                    font-size:11px; cursor:pointer; font-weight:600;">Mark all read</button>
+        </div>
+
+        <!-- List -->
+        <div id="taskNotifList" style="max-height:380px; overflow-y:auto; padding:4px;">
+            <div style="text-align:center; padding:30px; color:rgba(255,255,255,0.3); font-size:13px;">
+                <i class="fas fa-bell-slash" style="font-size:24px; margin-bottom:8px; display:block;"></i>
+                No notifications
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div style="padding:8px; border-top:1px solid rgba(255,255,255,0.06); text-align:center;">
+            <a href="/TaskNotification" style="font-size:12px; color:#a855f7; text-decoration:none; font-weight:500;">
+                View All Notifications <i class="fas fa-arrow-right" style="font-size:10px;"></i>
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+    .notif-item { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; margin-bottom:2px;
+                 cursor:pointer; border-radius:10px; transition:background 0.15s; border-left:3px solid transparent; }
+    .notif-item:hover { background:rgba(255,255,255,0.05); }
+    .notif-item.unread { background:rgba(108,92,231,0.12); border-left-color:#6c5ce7; }
+    .notif-item.read { opacity:0.6; }
+    .notif-icon { width:34px; height:34px; border-radius:10px; flex-shrink:0;
+                  display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff; }
+    .notif-icon.assigned { background:linear-gradient(135deg,#6c5ce7,#a855f7); }
+    .notif-icon.updated { background:linear-gradient(135deg,#0ea5e9,#06b6d4); }
+    .notif-icon.completed { background:linear-gradient(135deg,#22c55e,#16a34a); }
+    .notif-icon.overdue { background:linear-gradient(135deg,#ef4444,#dc2626); }
+    .notif-icon.broadcast { background:linear-gradient(135deg,#ec4899,#db2777); }
+    .notif-icon.reply { background:linear-gradient(135deg,#f59e0b,#d97706); }
+    .notif-body { flex:1; min-width:0; }
+    .notif-title { font-size:13px; font-weight:600; color:#fff; margin-bottom:2px;
+                   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .notif-desc { font-size:11px; color:rgba(255,255,255,0.5); line-height:1.3;
+                  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .notif-meta { font-size:10px; color:rgba(255,255,255,0.3); margin-top:4px; display:flex; gap:8px; align-items:center; }
+    .notif-priority { font-size:9px; font-weight:700; padding:1px 6px; border-radius:4px; text-transform:uppercase; }
+    .notif-priority.urgent { background:rgba(239,68,68,0.2); color:#ef4444; }
+    .notif-priority.high { background:rgba(245,158,11,0.2); color:#f59e0b; }
+    .notif-priority.medium { background:rgba(108,92,231,0.15); color:#a855f7; }
+    .notif-priority.low { background:rgba(34,197,94,0.15); color:#22c55e; }
+    @@keyframes notifPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.2);} }
+    #taskNotifBadge { animation:notifPulse 2s infinite; }
+
+    /* Reply Modal */
+    .reply-modal-overlay { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,0.6);
+                           z-index:20000; display:flex; align-items:center; justify-content:center; }
+    .reply-modal { background:rgba(30,30,45,0.98); border:1px solid rgba(255,255,255,0.1);
+                   border-radius:16px; padding:24px; width:440px; max-width:90vw;
+                   box-shadow:0 20px 60px rgba(0,0,0,0.5); backdrop-filter:blur(20px); }
+    .reply-modal h6 { color:#fff; font-size:16px; margin-bottom:16px; }
+    .reply-modal textarea { width:100%; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1);
+                           color:#fff; border-radius:10px; padding:12px; font-size:14px; resize:vertical; min-height:100px; }
+    .reply-modal textarea:focus { outline:none; border-color:#6c5ce7; box-shadow:0 0 0 2px rgba(108,92,231,0.2); }
+    .reply-modal textarea::placeholder { color:rgba(255,255,255,0.3); }
+    .reply-modal .form-group { margin-bottom:12px; }
+    .reply-modal label { color:rgba(255,255,255,0.7); font-size:12px; display:block; margin-bottom:4px; }
+    .reply-modal select { width:100%; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1);
+                          color:#fff; border-radius:8px; padding:8px; font-size:13px; }
+    .reply-modal .btn-group { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+    .reply-modal .btn-cancel { background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,0.1);
+                               border-radius:8px; padding:8px 20px; cursor:pointer; font-size:13px; }
+    .reply-modal .btn-cancel:hover { background:rgba(255,255,255,0.12); }
+    .reply-modal .btn-send { background:linear-gradient(135deg,#6c5ce7,#a855f7); color:#fff; border:none;
+                             border-radius:8px; padding:8px 20px; cursor:pointer; font-size:13px; font-weight:600; }
+    .reply-modal .btn-send:hover { transform:scale(1.02); box-shadow:0 4px 15px rgba(108,92,231,0.4); }
+</style>
+
+<script>
+    // ============== NOTIFICATION PANEL ==============
+    var taskNotifOpen = false;
+    var taskNotifUnread = 0;
+
+    function toggleNotifPanel() {
+        taskNotifOpen = !taskNotifOpen;
+        var panel = document.getElementById('taskNotifPanel');
+        panel.style.display = taskNotifOpen ? 'block' : 'none';
+        if (taskNotifOpen) {
+            loadTaskNotifications();
+            setTimeout(function() { document.addEventListener('click', closeNotifOutside); }, 100);
+        } else {
+            document.removeEventListener('click', closeNotifOutside);
+        }
+    }
+
+    function closeNotifOutside(e) {
+        var dd = document.getElementById('taskNotifDropdown');
+        if (dd && !dd.contains(e.target)) {
+            taskNotifOpen = false;
+            document.getElementById('taskNotifPanel').style.display = 'none';
+            document.removeEventListener('click', closeNotifOutside);
+        }
+    }
+
+    function loadTaskNotifications() {
+        fetch('/TaskNotification/GetRecent?count=15')
+            .then(function(r) { return r.json(); })
+            .then(function(notifs) { renderNotifs(notifs); })
+            .catch(function() {});
+    }
+
+    function renderNotifs(notifs) {
+        var c = document.getElementById('taskNotifList');
+        if (!c) return;
+        if (!notifs || notifs.length === 0) {
+            c.innerHTML = '<div style="text-align:center;padding:30px;color:rgba(255,255,255,0.3);font-size:13px;">' +
+                '<i class="fas fa-bell-slash" style="font-size:24px;margin-bottom:8px;display:block;"></i>No notifications</div>';
+            return;
+        }
+        var html = '';
+        for (var i = 0; i < notifs.length; i++) {
+            var n = notifs[i];
+            var isUnread = !n.isRead;
+            var rc = isUnread ? 'unread' : 'read';
+            var ic = getNIC(n.notificationType);
+            var ii = getNI(n.notificationType);
+            var ph = n.priority && n.priority !== 'Medium' ? '<span class="notif-priority ' + n.priority.toLowerCase() + '">' + n.priority + '</span>' : '';
+            html += '<div class="notif-item ' + rc + '" onclick="openNotif(' + n.id + ',\'' + (n.actionUrl || '') + '\')">' +
+                '<div class="notif-icon ' + ic + '">' + ii + '</div>' +
+                '<div class="notif-body"><div class="notif-title">' + escH(n.title) + '</div>' +
+                '<div class="notif-desc">' + escH(n.description || n.createdBy || '') + '</div>' +
+                '<div class="notif-meta"><span><i class="fas fa-clock"></i> ' + (n.createdAt || '') + '</span>' +
+                '<span><i class="fas fa-user"></i> ' + escH(n.createdBy || '') + '</span>' + ph + '</div></div>' +
+                (isUnread ? '<div style="width:8px;height:8px;border-radius:50%;background:#6c5ce7;flex-shrink:0;margin-top:6px;"></div>' : '') +
+                '</div>';
+        }
+        c.innerHTML = html;
+    }
+
+    function getNIC(t) {
+        if (t === 'TaskAssigned') return 'assigned';
+        if (t === 'TaskUpdated') return 'updated';
+        if (t === 'TaskCompleted') return 'completed';
+        if (t === 'TaskOverdue') return 'overdue';
+        if (t === 'TaskReply') return 'reply';
+        if (t === 'Broadcast') return 'broadcast';
+        return 'assigned';
+    }
+    function getNI(t) {
+        if (t === 'TaskAssigned') return '<i class="fas fa-clipboard-list"></i>';
+        if (t === 'TaskUpdated') return '<i class="fas fa-pen"></i>';
+        if (t === 'TaskCompleted') return '<i class="fas fa-check-circle"></i>';
+        if (t === 'TaskOverdue') return '<i class="fas fa-exclamation-triangle"></i>';
+        if (t === 'TaskReply') return '<i class="fas fa-reply"></i>';
+        if (t === 'Broadcast') return '<i class="fas fa-bullhorn"></i>';
+        return '<i class="fas fa-bell"></i>';
+    }
+
+    function openNotif(id, url) {
+        fetch('/TaskNotification/MarkAsRead/' + id, { method: 'POST' }).catch(function() {});
+        if (taskNotifUnread > 0) { taskNotifUnread--; updateBadge(taskNotifUnread); }
+        loadTaskNotifications();
+        if (url) window.location.href = url;
+    }
+
+    function markAllTaskNotifRead() {
+        fetch('/TaskNotification/MarkAllAsRead', { method: 'POST' }).catch(function() {});
+        taskNotifUnread = 0;
+        updateBadge(0);
+        loadTaskNotifications();
+    }
+
+    function updateBadge(count) {
+        taskNotifUnread = count;
+        var b = document.getElementById('taskNotifBadge');
+        var h = document.getElementById('notifHeaderCount');
+        if (count > 0) {
+            b.style.display = 'flex';
+            b.textContent = count > 99 ? '99+' : count;
+            if (h) h.textContent = '(' + count + ')';
+        } else {
+            b.style.display = 'none';
+            if (h) h.textContent = '';
+        }
+    }
+
+    function handleTaskNotif(notif) {
+        taskNotifUnread++;
+        updateBadge(taskNotifUnread);
+        if (taskNotifOpen) loadTaskNotifications();
+        // Play notification sound
+        try {
+            var ctx = new (window.AudioContext || window.webkitAudioContext)();
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.frequency.value = 800; gain.gain.value = 0.1;
+            osc.start(); osc.stop(ctx.currentTime + 0.15);
+        } catch (e) {}
+        // Browser notification
+        if (Notification.permission === 'granted') {
+            new Notification(notif.title || notif.message || 'Task Notification', {
+                body: notif.description || notif.message || '',
+                icon: '/favicon.ico'
+            });
+        }
+    }
+
+    function escH(t) { if (!t) return ''; var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+    // Init - load unread count on page load
+    (function() {
+        fetch('/TaskNotification/GetUnreadCount').then(function(r){return r.json();}).then(function(c){updateBadge(c);}).catch(function(){});
+        setInterval(function(){fetch('/TaskNotification/GetUnreadCount').then(function(r){return r.json();}).then(function(c){updateBadge(c);}).catch(function(){});}, 60000);
+    })();
+
+    // ============== TASK REPLY MODAL (from notification) ==============
+    var replyTaskId = null;
+
+    function openReplyModal(taskId) {
+        replyTaskId = taskId;
+        var overlay = document.createElement('div');
+        overlay.className = 'reply-modal-overlay';
+        overlay.id = 'replyOverlay';
+        overlay.onclick = function(e) { if (e.target === overlay) closeReplyModal(); };
+        overlay.innerHTML =
+            '<div class="reply-modal">' +
+            '<h6><i class="fas fa-reply me-2" style="color:#a855f7;"></i>Reply to Task</h6>' +
+            '<div class="form-group"><label>Status</label>' +
+            '<select id="replyModalStatus">' +
+            '<option value="InProgress">In Progress</option>' +
+            '<option value="Completed">Completed</option>' +
+            '<option value="OnHold">On Hold</option>' +
+            '</select></div>' +
+            '<textarea id="replyMessageInput" placeholder="Describe your work progress or reply to the assigning user..."></textarea>' +
+            '<div class="btn-group">' +
+            '<button class="btn-cancel" onclick="closeReplyModal()">Cancel</button>' +
+            '<button class="btn-send" onclick="sendTaskReply()"><i class="fas fa-paper-plane me-1"></i>Send Reply</button>' +
+            '</div></div>';
+        document.body.appendChild(overlay);
+        setTimeout(function() { document.getElementById('replyMessageInput').focus(); }, 100);
+    }
+
+    function closeReplyModal() {
+        var o = document.getElementById('replyOverlay');
+        if (o) o.remove();
+        replyTaskId = null;
+    }
+
+    // FIX: Parameters match controller (taskAssignmentId, replyText, status, progress)
+    function sendTaskReply() {
+        var msg = document.getElementById('replyMessageInput').value.trim();
+        if (!msg || !replyTaskId) return;
+
+        var status = document.getElementById('replyModalStatus') ? document.getElementById('replyModalStatus').value : 'InProgress';
+
+        var btn = document.querySelector('.btn-send');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Sending...';
+
+        var params = 'taskAssignmentId=' + encodeURIComponent(replyTaskId) +
+                     '&replyText=' + encodeURIComponent(msg) +
+                     '&status=' + encodeURIComponent(status) +
+                     '&progress=50';
+
+        fetch('/Task/ReplyTask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            closeReplyModal();
+            if (data.success) {
+                alert('Reply sent! The assigning user will be notified.');
+            } else {
+                alert(data.message || 'Failed to send reply.');
+            }
+        })
+        .catch(function() {
+            alert('Failed to send reply. Check your connection.');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-paper-plane me-1"></i>Send Reply';
+        });
+    }
+</script>

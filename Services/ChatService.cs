@@ -30,24 +30,126 @@ namespace FrontOfficeERP.Services
             {
                 if (!wasOpen) await conn.OpenAsync();
 
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = @"
-                    INSERT INTO ChatMessages (SenderId, ReceiverId, Message, MessageType, FilePath, FileName, IsRead, SentAt)
-                    OUTPUT INSERTED.Id, INSERTED.SentAt
-                    VALUES (@senderId, @receiverId, @message, @messageType, @filePath, @fileName, 0, GETDATE())";
+                // Truncate message to fit NVARCHAR(2000)
+                var safeMessage = (message ?? "").Length > 2000 ? (message ?? "").Substring(0, 2000) : (message ?? "");
 
-                AddParam(cmd, "@senderId", senderId);
-                AddParam(cmd, "@receiverId", (object?)receiverId ?? DBNull.Value);
-                AddParam(cmd, "@message", (message ?? "").Length > 2000 ? (message ?? "").Substring(0, 2000) : (message ?? ""));
-                AddParam(cmd, "@messageType", messageType ?? "Text");
-                AddParam(cmd, "@filePath", string.IsNullOrEmpty(filePath) ? DBNull.Value : filePath);
-                AddParam(cmd, "@fileName", string.IsNullOrEmpty(fileName) ? DBNull.Value : fileName);
+                int msgId = 0;
+                DateTime sentAt = DateTime.Now;
 
-                using var reader = await cmd.ExecuteReaderAsync();
-                await reader.ReadAsync();
-                var msgId = reader.GetInt32(0);
-                var sentAt = reader.GetDateTime(1);
-                await reader.CloseAsync();
+                // ===== LEVEL 1: Full INSERT with OUTPUT =====
+                try
+                {
+                    using var cmd1 = conn.CreateCommand();
+                    cmd1.CommandText = @"
+                        INSERT INTO ChatMessages (SenderId, ReceiverId, Message, MessageType, FilePath, FileName, IsRead, SentAt)
+                        OUTPUT INSERTED.Id, INSERTED.SentAt
+                        VALUES (@senderId, @receiverId, @message, @messageType, @filePath, @fileName, 0, GETDATE())";
+                    AddParam(cmd1, "@senderId", senderId);
+                    AddParam(cmd1, "@receiverId", (object?)receiverId ?? DBNull.Value);
+                    AddParam(cmd1, "@message", safeMessage);
+                    AddParam(cmd1, "@messageType", messageType ?? "Text");
+                    AddParam(cmd1, "@filePath", string.IsNullOrEmpty(filePath) ? DBNull.Value : filePath);
+                    AddParam(cmd1, "@fileName", string.IsNullOrEmpty(fileName) ? DBNull.Value : fileName);
+                    using var reader1 = await cmd1.ExecuteReaderAsync();
+                    if (await reader1.ReadAsync())
+                    {
+                        msgId = reader1.GetInt32(0);
+                        sentAt = reader1.GetDateTime(1);
+                    }
+                    await reader1.CloseAsync();
+                }
+                catch (Exception ex1)
+                {
+                    Console.WriteLine($"[ChatService] SaveMessageRaw L1 fallback: {ex1.Message}");
+
+                    // ===== LEVEL 2: INSERT without FilePath/FileName columns =====
+                    try
+                    {
+                        using var cmd2 = conn.CreateCommand();
+                        cmd2.CommandText = @"
+                            INSERT INTO ChatMessages (SenderId, ReceiverId, Message, MessageType, IsRead, SentAt)
+                            OUTPUT INSERTED.Id, INSERTED.SentAt
+                            VALUES (@senderId, @receiverId, @message, @messageType, 0, GETDATE())";
+                        AddParam(cmd2, "@senderId", senderId);
+                        AddParam(cmd2, "@receiverId", (object?)receiverId ?? DBNull.Value);
+                        AddParam(cmd2, "@message", safeMessage);
+                        AddParam(cmd2, "@messageType", messageType ?? "Text");
+                        using var reader2 = await cmd2.ExecuteReaderAsync();
+                        if (await reader2.ReadAsync())
+                        {
+                            msgId = reader2.GetInt32(0);
+                            sentAt = reader2.GetDateTime(1);
+                        }
+                        await reader2.CloseAsync();
+                    }
+                    catch (Exception ex2)
+                    {
+                        Console.WriteLine($"[ChatService] SaveMessageRaw L2 fallback: {ex2.Message}");
+
+                        // ===== LEVEL 3: Minimal INSERT (SenderId, Message only) + GETDATE() select =====
+                        try
+                        {
+                            using var cmd3 = conn.CreateCommand();
+                            cmd3.CommandText = @"
+                                INSERT INTO ChatMessages (SenderId, ReceiverId, Message)
+                                VALUES (@senderId, @receiverId, @message)";
+                            AddParam(cmd3, "@senderId", senderId);
+                            AddParam(cmd3, "@receiverId", (object?)receiverId ?? DBNull.Value);
+                            AddParam(cmd3, "@message", safeMessage);
+                            await cmd3.ExecuteNonQueryAsync();
+
+                            using var cmd3b = conn.CreateCommand();
+                            cmd3b.CommandText = "SELECT TOP 1 Id, SentAt FROM ChatMessages WHERE SenderId = @senderId ORDER BY Id DESC";
+                            AddParam(cmd3b, "@senderId", senderId);
+                            using var reader3b = await cmd3b.ExecuteReaderAsync();
+                            if (await reader3b.ReadAsync())
+                            {
+                                msgId = reader3b.GetInt32(0);
+                                try { sentAt = reader3b.GetDateTime(1); } catch { sentAt = DateTime.Now; }
+                            }
+                            await reader3b.CloseAsync();
+                        }
+                        catch (Exception ex3)
+                        {
+                            Console.WriteLine($"[ChatService] SaveMessageRaw L3 fallback: {ex3.Message}");
+
+                            // ===== LEVEL 4: Auto-create table if missing =====
+                            try
+                            {
+                                using var cmd4 = conn.CreateCommand();
+                                cmd4.CommandText = @"
+                                    IF NOT EXISTS (SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME='ChatMessages')
+                                    BEGIN
+                                        CREATE TABLE [dbo].[ChatMessages](
+                                            Id INT IDENTITY(1,1) PRIMARY KEY,
+                                            SenderId INT NOT NULL,
+                                            ReceiverId INT NULL,
+                                            Message NVARCHAR(2000) NOT NULL DEFAULT '',
+                                            MessageType NVARCHAR(50) NOT NULL DEFAULT 'Text',
+                                            FilePath NVARCHAR(500) NULL,
+                                            FileName NVARCHAR(200) NULL,
+                                            IsRead BIT NOT NULL DEFAULT 0,
+                                            SentAt DATETIME NOT NULL DEFAULT GETDATE()
+                                        );
+                                    END
+                                    INSERT INTO ChatMessages (SenderId, ReceiverId, Message, MessageType, IsRead, SentAt)
+                                    VALUES (@senderId, @receiverId, @message, @messageType, 0, GETDATE());
+                                    SELECT SCOPE_IDENTITY();";
+                                AddParam(cmd4, "@senderId", senderId);
+                                AddParam(cmd4, "@receiverId", (object?)receiverId ?? DBNull.Value);
+                                AddParam(cmd4, "@message", safeMessage);
+                                AddParam(cmd4, "@messageType", messageType ?? "Text");
+                                var idResult = await cmd4.ExecuteScalarAsync();
+                                if (idResult != null) msgId = Convert.ToInt32(idResult);
+                            }
+                            catch (Exception ex4)
+                            {
+                                Console.Error.WriteLine($"[ChatService] SaveMessageRaw ALL LEVELS FAILED: {ex4.GetBaseException().Message}");
+                                throw new Exception("Could not save message. Table may not exist or columns are wrong. Error: " + ex4.GetBaseException().Message);
+                            }
+                        }
+                    }
+                }
 
                 // Get sender name
                 string sUser = "", sName = "";
@@ -66,13 +168,15 @@ namespace FrontOfficeERP.Services
                 }
                 catch (Exception ex)
                 {
-                    // If LEFT JOIN fails (column doesn't exist), just use Username
-                    Console.WriteLine($"[ChatService] Sender name query fallback: {ex.Message}");
-                    using var cmd2b = conn.CreateCommand();
-                    cmd2b.CommandText = "SELECT TOP 1 Username FROM Users WHERE Id = @id";
-                    AddParam(cmd2b, "@id", senderId);
-                    using var r2b = await cmd2b.ExecuteReaderAsync();
-                    if (await r2b.ReadAsync()) { sUser = r2b.GetString(0); sName = r2b.GetString(0); }
+                    Console.WriteLine($"[ChatService] Sender name fallback: {ex.Message}");
+                    try
+                    {
+                        using var cmd2b = conn.CreateCommand();
+                        cmd2b.CommandText = "SELECT TOP 1 Username FROM Users WHERE Id = @id";
+                        AddParam(cmd2b, "@id", senderId);
+                        using var r2b = await cmd2b.ExecuteReaderAsync();
+                        if (await r2b.ReadAsync()) { sUser = r2b.GetString(0); sName = r2b.GetString(0); }
+                    } catch { }
                 }
 
                 // Get receiver name (if private message)
@@ -94,12 +198,15 @@ namespace FrontOfficeERP.Services
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"[ChatService] Receiver name query fallback: {ex.Message}");
-                        using var cmd3b = conn.CreateCommand();
-                        cmd3b.CommandText = "SELECT TOP 1 Username FROM Users WHERE Id = @id";
-                        AddParam(cmd3b, "@id", receiverId.Value);
-                        using var r3b = await cmd3b.ExecuteReaderAsync();
-                        if (await r3b.ReadAsync()) { rUser = r3b.GetString(0); rName = r3b.GetString(0); }
+                        Console.WriteLine($"[ChatService] Receiver name fallback: {ex.Message}");
+                        try
+                        {
+                            using var cmd3b = conn.CreateCommand();
+                            cmd3b.CommandText = "SELECT TOP 1 Username FROM Users WHERE Id = @id";
+                            AddParam(cmd3b, "@id", receiverId.Value);
+                            using var r3b = await cmd3b.ExecuteReaderAsync();
+                            if (await r3b.ReadAsync()) { rUser = r3b.GetString(0); rName = r3b.GetString(0); }
+                        } catch { }
                     }
                 }
 
@@ -113,7 +220,7 @@ namespace FrontOfficeERP.Services
                     filePath = filePath,
                     fileName = fileName,
                     isRead = false,
-                    sentAt = sentAt.ToString("o"),
+                    sentAt = DateTime.SpecifyKind(sentAt, DateTimeKind.Local).ToString("o"),
                     sender = new { username = sUser, fullName = sName },
                     receiver = new { username = rUser, fullName = rName }
                 };
@@ -167,7 +274,7 @@ namespace FrontOfficeERP.Services
                         filePath = reader.IsDBNull(5) ? null : reader.GetString(5),
                         fileName = reader.IsDBNull(6) ? null : reader.GetString(6),
                         isRead = reader.GetBoolean(7),
-                        sentAt = reader.GetDateTime(8).ToString("o"),
+                        sentAt = DateTime.SpecifyKind(reader.GetDateTime(8), DateTimeKind.Local).ToString("o"),
                         sender = new { username = reader.GetString(9), fullName = reader.GetString(10) },
                         receiver = new { username = reader.IsDBNull(11) ? "" : reader.GetString(11), fullName = reader.IsDBNull(12) ? "" : reader.GetString(12) }
                     });
@@ -232,7 +339,7 @@ namespace FrontOfficeERP.Services
                         filePath = reader.IsDBNull(5) ? null : reader.GetString(5),
                         fileName = reader.IsDBNull(6) ? null : reader.GetString(6),
                         isRead = reader.GetBoolean(7),
-                        sentAt = reader.GetDateTime(8).ToString("o"),
+                        sentAt = DateTime.SpecifyKind(reader.GetDateTime(8), DateTimeKind.Local).ToString("o"),
                         sender = new { username = reader.GetString(9), fullName = reader.GetString(10) },
                         receiver = new { username = reader.IsDBNull(11) ? "" : reader.GetString(11), fullName = reader.IsDBNull(12) ? "" : reader.GetString(12) }
                     });
@@ -263,6 +370,7 @@ namespace FrontOfficeERP.Services
             {
                 if (!wasOpen) await conn.OpenAsync();
 
+                // Level 1: With IsActive filter and Employee JOIN
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = @"
                     SELECT u.Id, u.Username, ISNULL(e.FullName, u.Username)
@@ -281,9 +389,66 @@ namespace FrontOfficeERP.Services
                     });
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex1)
             {
-                Console.Error.WriteLine($"[ChatService] GetActiveUsersRaw ERROR: {ex.Message}");
+                // Level 2: Without IsActive (column might not exist)
+                Console.Error.WriteLine($"[ChatService] GetActiveUsersRaw L1 fallback: {ex1.Message}");
+                try
+                {
+                    if (!wasOpen) await conn.OpenAsync();
+                    using var cmd2 = conn.CreateCommand();
+                    cmd2.CommandText = @"
+                        SELECT u.Id, u.Username, ISNULL(e.FullName, u.Username)
+                        FROM Users u
+                        LEFT JOIN Employees e ON u.EmployeeId = e.Id";
+
+                    using var reader2 = await cmd2.ExecuteReaderAsync();
+                    while (await reader2.ReadAsync())
+                    {
+                        results.Add(new
+                        {
+                            id = reader2.GetInt32(0),
+                            username = reader2.GetString(1),
+                            fullName = reader2.GetString(2)
+                        });
+                    }
+                }
+                catch (Exception ex2)
+                {
+                    // Level 3: Without Employee JOIN (EmployeeId column might not exist)
+                    Console.Error.WriteLine($"[ChatService] GetActiveUsersRaw L2 fallback: {ex2.Message}");
+                    try
+                    {
+                        if (!wasOpen) await conn.OpenAsync();
+                        using var cmd3 = conn.CreateCommand();
+                        cmd3.CommandText = "SELECT u.Id, u.Username, u.Username FROM Users u";
+
+                        using var reader3 = await cmd3.ExecuteReaderAsync();
+                        while (await reader3.ReadAsync())
+                        {
+                            results.Add(new
+                            {
+                                id = reader3.GetInt32(0),
+                                username = reader3.GetString(1),
+                                fullName = reader3.GetString(2)
+                            });
+                        }
+                    }
+                    catch (Exception ex3)
+                    {
+                        Console.Error.WriteLine($"[ChatService] GetActiveUsersRaw L3 fallback ERROR: {ex3.Message}");
+                    }
+                    finally
+                    {
+                        if (!wasOpen && conn.State == System.Data.ConnectionState.Open)
+                            await conn.CloseAsync();
+                    }
+                }
+                finally
+                {
+                    if (!wasOpen && conn.State == System.Data.ConnectionState.Open)
+                        await conn.CloseAsync();
+                }
             }
             finally
             {
@@ -298,14 +463,15 @@ namespace FrontOfficeERP.Services
         /// </summary>
         public async Task<bool> UserExists(int userId)
         {
+            // Level 1: EF Core with IsActive
             try
             {
                 return await _context.Users.AnyAsync(u => u.Id == userId && u.IsActive);
             }
-            catch (Exception ex)
+            catch (Exception ex1)
             {
-                // Fallback to raw SQL if EF fails
-                Console.WriteLine($"[ChatService] UserExists EF fallback to raw SQL: {ex.Message}");
+                // Level 2: Raw SQL with IsActive column
+                Console.WriteLine($"[ChatService] UserExists EF fallback to raw SQL: {ex1.Message}");
                 var conn = _context.Database.GetDbConnection();
                 var wasOpen = conn.State == System.Data.ConnectionState.Open;
                 try
@@ -316,6 +482,25 @@ namespace FrontOfficeERP.Services
                     AddParam(cmd, "@id", userId);
                     var result = await cmd.ExecuteScalarAsync();
                     return Convert.ToInt32(result) > 0;
+                }
+                catch (Exception ex2)
+                {
+                    // Level 3: Raw SQL without IsActive column (table might not have it)
+                    Console.WriteLine($"[ChatService] UserExists fallback without IsActive: {ex2.Message}");
+                    try
+                    {
+                        if (!wasOpen) await conn.OpenAsync();
+                        using var cmd3 = conn.CreateCommand();
+                        cmd3.CommandText = "SELECT COUNT(1) FROM Users WHERE Id = @id";
+                        AddParam(cmd3, "@id", userId);
+                        var result3 = await cmd3.ExecuteScalarAsync();
+                        return Convert.ToInt32(result3) > 0;
+                    }
+                    finally
+                    {
+                        if (!wasOpen && conn.State == System.Data.ConnectionState.Open)
+                            await conn.CloseAsync();
+                    }
                 }
                 finally
                 {

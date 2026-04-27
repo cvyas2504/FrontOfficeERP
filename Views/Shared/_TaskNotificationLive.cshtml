@@ -1,0 +1,195 @@
+@using FrontOfficeERP.Services
+@inject AuthService AuthService
+@{
+    var uid = AuthService.GetCurrentUserId();
+}
+<!-- ============================================= -->
+<!-- LIVE TASK NOTIFICATION + SIGNALR              -->
+<!-- Add in _Layout.cshtml before </body>:         -->
+<!-- @await Html.PartialAsync("_TaskNotificationLive") -->
+<!-- ============================================= -->
+
+<!-- SignalR Auto-Loader -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.5/signalr.min.js"></script>
+
+<!-- Popup Container -->
+<div id="liveNotifContainer" style="position:fixed; top:20px; right:20px; z-index:99999; display:flex; flex-direction:column; gap:10px; pointer-events:none;"></div>
+
+<!-- Connection Status Indicator (small green/red dot) -->
+<div id="notifStatusDot" title="Notification Connection" style="position:fixed; bottom:15px; right:15px; width:12px; height:12px; border-radius:50%; background:#ef4444; z-index:99998; cursor:pointer; border:2px solid rgba(255,255,255,0.5);"></div>
+
+<style>
+    .live-notif {
+        pointer-events: auto; display: flex; align-items: flex-start; gap: 12px;
+        padding: 14px 18px; border-radius: 14px; color: #fff; min-width: 340px; max-width: 420px;
+        box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        animation: liveNotifSlideIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); position: relative;
+    }
+    .live-notif.notif-task-assigned { background: linear-gradient(135deg, rgba(99,102,241,0.95), rgba(139,92,246,0.95)); }
+    .live-notif.notif-task-completed { background: linear-gradient(135deg, rgba(34,197,94,0.95), rgba(16,185,129,0.95)); }
+    .live-notif.notif-task-reply { background: linear-gradient(135deg, rgba(245,158,11,0.95), rgba(234,88,12,0.95)); }
+    .live-notif.notif-task-updated { background: linear-gradient(135deg, rgba(14,165,233,0.95), rgba(6,182,212,0.95)); }
+    .live-notif-close {
+        margin-left: auto; background: rgba(255,255,255,0.2); border: none; color: #fff;
+        width: 22px; height: 22px; border-radius: 50%; font-size: 12px; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .live-notif-close:hover { background: rgba(255,255,255,0.3); }
+    .live-notif-icon {
+        width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,0.2);
+        display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
+    }
+    .live-notif-body { flex: 1; min-width: 0; }
+    .live-notif-title { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+    .live-notif-message { font-size: 12px; opacity: 0.9; line-height: 1.4; }
+    .live-notif-action {
+        display: inline-block; margin-top: 6px; padding: 4px 12px; background: rgba(255,255,255,0.2);
+        border-radius: 8px; font-size: 11px; font-weight: 600; color: #fff; text-decoration: none;
+    }
+    .live-notif-action:hover { background: rgba(255,255,255,0.35); }
+    .live-notif-progress { position:absolute; bottom:0; left:0; height:3px; background:rgba(255,255,255,0.4); border-radius:0 0 14px 14px; animation: liveNotifProgress 8s linear forwards; }
+    @@keyframes liveNotifSlideIn { from { opacity:0; transform:translateX(100px) scale(0.8); } to { opacity:1; transform:translateX(0) scale(1); } }
+    @@keyframes liveNotifSlideOut { from { opacity:1; transform:translateX(0); } to { opacity:0; transform:translateX(100px); } }
+    @@keyframes liveNotifProgress { from { width:100%; } to { width:0%; } }
+</style>
+
+<script>
+    var LIVE_NOTIF_UID = @uid;
+    var liveNotifConnected = false;
+
+    // Update status dot
+    function setNotifStatus(connected) {
+        liveNotifConnected = connected;
+        var dot = document.getElementById('notifStatusDot');
+        if (dot) dot.style.background = connected ? '#22c55e' : '#ef4444';
+    }
+
+    // Browser notification permission
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+
+    // Show popup
+    function showLiveNotification(data) {
+        var container = document.getElementById('liveNotifContainer');
+        if (!container) return;
+        var type = data.type || 'task_assigned';
+        var cssClass = 'notif-task-assigned', icon = '<i class="fas fa-clipboard-list"></i>', title = 'Task Assigned';
+        if (type === 'task_completed') { cssClass = 'notif-task-completed'; icon = '<i class="fas fa-check-circle"></i>'; title = 'Task Completed'; }
+        else if (type === 'task_reply') { cssClass = 'notif-task-reply'; icon = '<i class="fas fa-reply"></i>'; title = 'Task Reply'; }
+        else if (type === 'task_updated') { cssClass = 'notif-task-updated'; icon = '<i class="fas fa-pen"></i>'; title = 'Task Updated'; }
+        var message = data.message || 'New notification';
+        var url = data.url || '/Task/Index';
+        var html = '<div class="live-notif ' + cssClass + '" onclick="window.location.href=\'' + url + '\'">';
+        html += '<button class="notif-close" onclick="event.stopPropagation();this.closest(\'.live-notif\').remove()">&times;</button>';
+        html += '<div class="live-notif-icon">' + icon + '</div>';
+        html += '<div class="live-notif-body">';
+        html += '<div class="live-notif-title">' + escN(title) + '</div>';
+        html += '<div class="live-notif-message">' + escN(message) + '</div>';
+        html += '<a href="' + url + '" class="live-notif-action" onclick="event.stopPropagation()"><i class="fas fa-external-link-alt me-1"></i>View Task</a>';
+        html += '</div><div class="live-notif-progress"></div></div>';
+        container.insertAdjacentHTML('afterbegin', html);
+        playNotifSound();
+        try { if (Notification.permission === 'granted') new Notification(title, { body: message }); } catch (e) {}
+        setTimeout(function () { var el = container.firstElementChild; if (el) { el.style.animation = 'liveNotifSlideOut 0.3s ease forwards'; setTimeout(function () { el.remove(); }, 300); } }, 8000);
+    }
+
+    function playNotifSound() {
+        try { var c = new (window.AudioContext || window.webkitAudioContext)(); var o = c.createOscillator(); var g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = 0.08; o.start(); o.stop(c.currentTime + 0.2); } catch (e) {}
+    }
+    function escN(t) { if (!t) return ''; var d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+
+    // =============================================
+    // MAIN: Wait for SignalR then connect
+    // =============================================
+    function waitForSignalR(callback, attempts) {
+        if (typeof signalR !== 'undefined' && signalR.HubConnectionBuilder) {
+            callback();
+            return;
+        }
+        attempts = attempts || 0;
+        if (attempts > 20) {
+            console.log('[LiveNotif] SignalR library not found after 10 seconds');
+            setNotifStatus(false);
+            return;
+        }
+        setTimeout(function () { waitForSignalR(callback, attempts + 1); }, 500);
+    }
+
+    waitForSignalR(function () {
+        console.log('[LiveNotif] SignalR found, user ID: ' + LIVE_NOTIF_UID);
+
+        if (!LIVE_NOTIF_UID || LIVE_NOTIF_UID <= 0) {
+            console.log('[LiveNotif] Not logged in, skipping');
+            return;
+        }
+
+        // If chat connection already exists, reuse it
+        if (typeof connection !== 'undefined' && connection) {
+            setupListeners(connection);
+            connection.invoke("JoinChat", LIVE_NOTIF_UID).then(function () {
+                console.log('[LiveNotif] Joined existing connection group User_' + LIVE_NOTIF_UID);
+                setNotifStatus(true);
+            }).catch(function (e) {
+                console.log('[LiveNotif] JoinChat on existing conn failed:', e);
+            });
+            return;
+        }
+
+        // Create our own connection
+        var nc = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub")
+            .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+            .configureLogging(signalR.LogLevel.Information)
+            .build();
+
+        setupListeners(nc);
+
+        nc.start().then(function () {
+            console.log('[LiveNotif] SignalR connected, joining User_' + LIVE_NOTIF_UID);
+            nc.invoke("JoinChat", LIVE_NOTIF_UID).then(function () {
+                console.log('[LiveNotif] JoinChat SUCCESS for User_' + LIVE_NOTIF_UID);
+                setNotifStatus(true);
+            }).catch(function (e) {
+                console.log('[LiveNotif] JoinChat FAILED:', e.toString());
+                setNotifStatus(false);
+            });
+        }).catch(function (e) {
+            console.log('[LiveNotif] start() FAILED:', e.toString());
+            setNotifStatus(false);
+            // Retry after 10s
+            setTimeout(function () {
+                nc.start().then(function () {
+                    nc.invoke("JoinChat", LIVE_NOTIF_UID).catch(function(){});
+                    setNotifStatus(true);
+                }).catch(function(){});
+            }, 10000);
+        });
+
+        nc.onreconnected(function () {
+            console.log('[LiveNotif] Reconnected');
+            nc.invoke("JoinChat", LIVE_NOTIF_UID).then(function () { setNotifStatus(true); }).catch(function(){});
+        });
+        nc.onclose(function () {
+            console.log('[LiveNotif] Disconnected');
+            setNotifStatus(false);
+        });
+
+        window.notifConnection = nc;
+    });
+
+    function setupListeners(conn) {
+        conn.on("ReceiveTaskNotification", function (data) {
+            console.log('[LiveNotif] Notification received:', data);
+            showLiveNotification(data);
+        });
+        conn.on("ReceiveTaskNotifCount", function (count) {
+            if (typeof updateBadge === 'function') updateBadge(count);
+        });
+        conn.on("ReceiveNotification", function (data) {
+            showLiveNotification({ message: data.message, type: 'task_assigned', url: '/Task/Index' });
+        });
+        conn.on("OnlineUsersUpdated", function (users) {
+            console.log('[LiveNotif] Online users:', users);
+        });
+    }
+</script>

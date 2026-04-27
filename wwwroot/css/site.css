@@ -15,12 +15,72 @@ body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:
 .chat-time { font-size: 10px; opacity: 0.7; }
 
 /* Chat Widget States */
+#chatWidget { z-index: 100000 !important; }
 #chatBox.chat-state-open { display: flex !important; }
 #chatBox.chat-state-minimized { display: flex !important; }
 #chatBox.chat-state-closed { display: none !important; }
 #chatBody.chat-body-hidden { display: none !important; height: 0 !important; overflow: hidden; }
 #chatBody.chat-body-visible { display: flex !important; height: 420px !important; }
-#btnMinMax { position: relative; z-index: 10001; cursor: pointer; }
+#btnMinMax { position: relative; z-index: 100001; cursor: pointer; }
+
+/* Mobile Bottom Navigation */
+.mobile-bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    background: rgba(255,255,255,0.95) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(0,0,0,0.08);
+    padding: 6px 0;
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    z-index: 99998;
+}
+.mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-decoration: none;
+    color: #64748b !important;
+    font-size: 10px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+.mobile-nav-item i {
+    font-size: 20px;
+    margin-bottom: 2px;
+}
+.mobile-nav-item:hover,
+.mobile-nav-item:active {
+    color: #4f46e5 !important;
+    background: rgba(99,102,241,0.08);
+}
+.mobile-nav-active {
+    color: #4f46e5 !important;
+    font-weight: 600;
+}
+.mobile-nav-active i {
+    color: #4f46e5 !important;
+}
+.mobile-chat-badge {
+    position: absolute;
+    top: -2px;
+    right: 2px;
+    background: #dc3545;
+    color: white;
+    font-size: 9px;
+    min-width: 16px;
+    height: 16px;
+    line-height: 16px;
+    border-radius: 50%;
+    text-align: center;
+    padding: 0 3px;
+}
 .stat-card { transition: transform 0.2s; }
 .stat-card:hover { transform: translateY(-5px); }
 .modal-backdrop { z-index: 1050 !important; }

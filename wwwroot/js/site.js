@@ -342,11 +342,24 @@ async function startChat() {
         if (typeof count === 'number') {
             chatNotification.setUnreadCount(count);
         } else if (typeof count === 'object' && count !== null) {
-            var userId = getUserId();
-            if (userId && count[userId] !== undefined) {
-                chatNotification.setUnreadCount(count[userId]);
+            var uid = getUserId();
+            if (uid && count[uid] !== undefined) {
+                chatNotification.setUnreadCount(count[uid]);
             }
         }
+    });
+
+    // Task notification handler (from ChatHub.NotifyTaskAssigned / NotifyTaskUpdated)
+    chatConnection.on("ReceiveTaskNotification", function (notif) {
+        if (!notif) return;
+        var taskUrl = getBaseUrl() + '/Task';
+        var title = 'FrontOffice ERP';
+        var body = notif.message || 'You have a new task notification.';
+        var icon = getBaseUrl() + '/icons/icon-192x192.png';
+        // Play notification sound (defined in _Layout.cshtml)
+        if (typeof playNotifSound === 'function') playNotifSound();
+        // Show browser notification + in-app toast (defined in _Layout.cshtml)
+        if (typeof showBrowserNotification === 'function') showBrowserNotification(title, body, icon, taskUrl);
     });
 
     chatConnection.onreconnecting(function (error) {
@@ -396,14 +409,27 @@ async function sendChatMessage() {
     var receiverId = selectedChatUser ? selectedChatUser.id : null;
 
     try {
-        await ensureConnection();
-        if (!chatConnection) throw new Error('No connection');
-        await chatConnection.invoke("SendMessage", userId, receiverId, message, "Text");
-        input.value = '';
-        input.focus();
+        var res = await fetch(getBaseUrl() + '/Chat/SendMessageApi', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                senderId: userId,
+                receiverId: receiverId,
+                message: message,
+                messageType: 'Text'
+            })
+        });
+        var data = await res.json();
+        if (data.success) {
+            if (data.message) appendChatMessage(data.message);
+            input.value = '';
+            input.focus();
+        } else {
+            alert("Failed to send: " + (data.error || 'Unknown error.'));
+        }
     } catch (err) {
         console.error("[Chat] Send error:", err);
-        alert("Failed to send: " + err.message);
+        alert("Network error: " + err.message);
     }
 }
 
@@ -506,11 +532,27 @@ async function uploadChatFile(input) {
     formData.append('senderId', userId);
     var receiverId = selectedChatUser ? selectedChatUser.id : null;
     try {
-        await ensureConnection();
         var response = await fetch(getBaseUrl() + '/Chat/UploadFile', { method: 'POST', body: formData });
         var result = await response.json();
         if (result.success) {
-            await chatConnection.invoke("SendMessage", userId, receiverId, result.filePath, "File", result.fileName);
+            // Send file message via HTTP POST (reliable, no SignalR dependency)
+            var r2 = await fetch(getBaseUrl() + '/Chat/SendMessageApi', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    senderId: userId,
+                    receiverId: receiverId,
+                    message: result.filePath,
+                    messageType: 'File',
+                    fileName: result.fileName
+                })
+            });
+            var data2 = await r2.json();
+            if (data2.success && data2.message) {
+                appendChatMessage(data2.message);
+            } else {
+                console.error('[Chat] File send failed:', data2.error);
+            }
         }
     } catch (err) { console.error("[Chat] Upload error:", err); }
     input.value = '';
@@ -572,6 +614,81 @@ function updateOnlineUsersList(container, onlineList) {
                 '<span class="me-2"><i class="fas fa-circle text-success" style="font-size:8px;"></i></span>' +
                 '<span class="small">' + userName + '</span></div>';
         }).join('');
+    }
+}
+
+// =====================================================
+// CHAT WIDGET STATE MACHINE (moved here so it always loads)
+// =====================================================
+var chatState = 'closed';
+var widgetUnreadCount = 0;
+
+function setChatState(newState) {
+    chatState = newState;
+    var box = document.getElementById('chatBox');
+    var body = document.getElementById('chatBody');
+    var icon = document.getElementById('chatMinIcon');
+    var btnIcon = document.getElementById('chatBtnIcon');
+    var badge = document.getElementById('chatBadge');
+    var notifDot = document.getElementById('chatNotifDot');
+
+    if (!box) return;
+    box.classList.remove('chat-state-closed', 'chat-state-open', 'chat-state-minimized');
+    if (body) body.classList.remove('chat-body-visible', 'chat-body-hidden');
+
+    switch (newState) {
+        case 'closed':
+            box.classList.add('chat-state-closed');
+            if (btnIcon) btnIcon.className = 'fas fa-comments';
+            break;
+        case 'open':
+            box.classList.add('chat-state-open');
+            if (body) body.classList.add('chat-body-visible');
+            if (icon) icon.className = 'fas fa-minus';
+            var btnMM = document.getElementById('btnMinMax');
+            if (btnMM) btnMM.title = 'Minimize';
+            if (btnIcon) btnIcon.className = 'fas fa-comments';
+            widgetUnreadCount = 0;
+            if (badge) badge.style.display = 'none';
+            if (notifDot) notifDot.style.display = 'none';
+            var msgs = document.getElementById('chatMessages');
+            if (msgs) msgs.scrollTop = msgs.scrollHeight;
+            break;
+        case 'minimized':
+            box.classList.add('chat-state-minimized');
+            if (body) body.classList.add('chat-body-hidden');
+            if (icon) icon.className = 'fas fa-expand';
+            var btnMM2 = document.getElementById('btnMinMax');
+            if (btnMM2) btnMM2.title = 'Maximize';
+            break;
+    }
+}
+
+function openChatWidget() {
+    if (chatState === 'minimized') { setChatState('open'); return; }
+    if (chatState === 'closed') {
+        setChatState('open');
+        loadChatHistory();
+    }
+}
+
+function closeChatWidget() { setChatState('closed'); }
+
+function toggleMinimizeChat() {
+    if (chatState === 'open') setChatState('minimized');
+    else if (chatState === 'minimized') setChatState('open');
+}
+
+function maximizeChatWidget() { setChatState('open'); }
+
+function incrementUnread() {
+    widgetUnreadCount++;
+    var badge = document.getElementById('chatBadge');
+    var notifDot = document.getElementById('chatNotifDot');
+    if (chatState === 'closed' && badge) { badge.textContent = widgetUnreadCount; badge.style.display = 'block'; }
+    if (chatState === 'minimized') {
+        if (badge) { badge.textContent = widgetUnreadCount; badge.style.display = 'block'; }
+        if (notifDot) notifDot.style.display = 'block';
     }
 }
 

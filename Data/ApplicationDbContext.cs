@@ -26,6 +26,11 @@ namespace FrontOfficeERP.Data
         public DbSet<CashReportStaffCollection> CashReportStaffCollections { get; set; }
         public DbSet<LiveNotification> LiveNotifications { get; set; }
         public DbSet<CompanyMaster> CompanyMasters { get; set; }
+        public DbSet<UserActivityLog> UserActivityLogs { get; set; }
+
+        // ADD THIS LINE for Task Notifications:
+        public DbSet<TaskNotification> TaskNotifications { get; set; }
+
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -80,7 +85,7 @@ namespace FrontOfficeERP.Data
                 .HasForeignKey(ta => ta.AssignedBy)
                 .OnDelete(DeleteBehavior.SetNull);
 
-            // ChatMessage -> Sender (NoAction to match SQL Server constraint)
+            // ChatMessage -> Sender (NoAction)
             modelBuilder.Entity<ChatMessage>()
                 .HasOne(cm => cm.Sender)
                 .WithMany()
@@ -108,73 +113,34 @@ namespace FrontOfficeERP.Data
                 .HasForeignKey(ue => ue.CashCenterEntryId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Unique index for CashCenterEntry date
-            modelBuilder.Entity<CashCenterEntry>()
-                .HasIndex(e => e.EntryDate)
-                .IsUnique();
+            // Unique indexes
+            modelBuilder.Entity<CashCenterEntry>().HasIndex(e => e.EntryDate).IsUnique();
+            modelBuilder.Entity<Employee>().HasIndex(e => e.EmployeeCode).IsUnique();
+            modelBuilder.Entity<ApplicationUser>().HasIndex(u => u.Username).IsUnique();
+            modelBuilder.Entity<UserModuleAccess>().HasIndex(uma => new { uma.UserId, uma.ModuleName }).IsUnique();
+            modelBuilder.Entity<DutyRoster>().HasIndex(dr => new { dr.RosterDate, dr.EmployeeId });
+            modelBuilder.Entity<ChatMessage>().HasIndex(cm => cm.SentAt);
+            modelBuilder.Entity<CashReport>().HasIndex(r => r.ReportDate).IsUnique();
+            modelBuilder.Entity<CompanyMaster>().HasIndex(cm => cm.CompanyName).IsUnique();
 
-            // Unique index for employee code
-            modelBuilder.Entity<Employee>()
-                .HasIndex(e => e.EmployeeCode)
-                .IsUnique();
-
-            // Unique index for username
-            modelBuilder.Entity<ApplicationUser>()
-                .HasIndex(u => u.Username)
-                .IsUnique();
-
-            // Unique index for user+module (one access record per user per module)
-            modelBuilder.Entity<UserModuleAccess>()
-                .HasIndex(uma => new { uma.UserId, uma.ModuleName })
-                .IsUnique();
-
-            // Indexes for performance
-            modelBuilder.Entity<DutyRoster>()
-                .HasIndex(dr => new { dr.RosterDate, dr.EmployeeId });
-
-            modelBuilder.Entity<ChatMessage>()
-                .HasIndex(cm => cm.SentAt);
-
-            // CashReport -> Transactions (Cascade)
+            // CashReport relations
             modelBuilder.Entity<CashReportTransaction>()
-                .HasOne(t => t.CashReport)
-                .WithMany(r => r.Transactions)
-                .HasForeignKey(t => t.CashReportId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .HasOne(t => t.CashReport).WithMany(r => r.Transactions)
+                .HasForeignKey(t => t.CashReportId).OnDelete(DeleteBehavior.Cascade);
 
-            // CashReport -> Counters (Cascade)
             modelBuilder.Entity<CashReportCounter>()
-                .HasOne(c => c.CashReport)
-                .WithMany(r => r.Counters)
-                .HasForeignKey(c => c.CashReportId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .HasOne(c => c.CashReport).WithMany(r => r.Counters)
+                .HasForeignKey(c => c.CashReportId).OnDelete(DeleteBehavior.Cascade);
 
-            // CashReport -> CompanyOutstandings (Cascade)
             modelBuilder.Entity<CashReportCompanyOutstanding>()
-                .HasOne(co => co.CashReport)
-                .WithMany(r => r.CompanyOutstandings)
-                .HasForeignKey(co => co.CashReportId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .HasOne(co => co.CashReport).WithMany(r => r.CompanyOutstandings)
+                .HasForeignKey(co => co.CashReportId).OnDelete(DeleteBehavior.Cascade);
 
-            // CashReport -> StaffCollections (Cascade)
             modelBuilder.Entity<CashReportStaffCollection>()
-                .HasOne(sc => sc.CashReport)
-                .WithMany(r => r.StaffCollections)
-                .HasForeignKey(sc => sc.CashReportId)
-                .OnDelete(DeleteBehavior.Cascade);
+                .HasOne(sc => sc.CashReport).WithMany(r => r.StaffCollections)
+                .HasForeignKey(sc => sc.CashReportId).OnDelete(DeleteBehavior.Cascade);
 
-            // Index for CashReport date
-            modelBuilder.Entity<CashReport>()
-                .HasIndex(r => r.ReportDate)
-                .IsUnique();
-
-            // CompanyMaster: unique company name, unique sort order
-            modelBuilder.Entity<CompanyMaster>()
-                .HasIndex(cm => cm.CompanyName)
-                .IsUnique();
-
-            // Seed Default Admin User (password: Admin@123)
-            // IsAdmin = true, Id = 1
+            // Seed Default Admin (password: Admin@123)
             modelBuilder.Entity<ApplicationUser>().HasData(new ApplicationUser
             {
                 Id = 1,
@@ -197,7 +163,7 @@ namespace FrontOfficeERP.Data
                 new DutyShift { Id = 7, ShiftName = "9:30-3:30", StartTime = "09:30", EndTime = "15:30", DisplayText = "9.30 TO 3.30", ShiftType = "General", IsActive = true, CreatedAt = DateTime.Now }
             );
 
-            // Auto-configure precision for ALL decimal properties across all entities
+            // Decimal precision
             foreach (var entityType in modelBuilder.Model.GetEntityTypes())
             {
                 foreach (var property in entityType.GetProperties())

@@ -33,6 +33,111 @@ namespace FrontOfficeERP.Controllers
             return Json(await _chatService.GetActiveUsersRaw());
         }
 
+        // CHAT DIAGNOSTIC — visit /Chat/Diag to see what's failing
+        [HttpGet]
+        public async Task<IActionResult> Diag()
+        {
+            var results = new Dictionary<string, object>();
+            var conn = _context.Database.GetDbConnection();
+            var wasOpen = conn.State == System.Data.ConnectionState.Open;
+
+            try
+            {
+                if (!wasOpen) await conn.OpenAsync();
+
+                // 1. Check Users table columns
+                var usersCols = new List<string>();
+                try
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='Users' ORDER BY ORDINAL_POSITION";
+                    using var r = await cmd.ExecuteReaderAsync();
+                    while (await r.ReadAsync()) usersCols.Add(r.GetString(0));
+                    results["usersColumns"] = usersCols;
+                }
+                catch (Exception ex) { results["usersColumnsError"] = ex.Message; }
+
+                // 2. Check ChatMessages table
+                var chatCols = new List<string>();
+                try
+                {
+                    using var cmd2 = conn.CreateCommand();
+                    cmd2.CommandText = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='ChatMessages' ORDER BY ORDINAL_POSITION";
+                    using var r2 = await cmd2.ExecuteReaderAsync();
+                    while (await r2.ReadAsync()) chatCols.Add(r2.GetString(0));
+                    results["chatMessagesColumns"] = chatCols;
+                    results["chatMessagesExists"] = true;
+                }
+                catch (Exception ex) { results["chatMessagesError"] = ex.Message; results["chatMessagesExists"] = false; }
+
+                // 3. Check ChatMessages row count
+                try
+                {
+                    using var cmd3 = conn.CreateCommand();
+                    cmd3.CommandText = "SELECT COUNT(1) FROM ChatMessages";
+                    results["chatMessagesCount"] = await cmd3.ExecuteScalarAsync();
+                }
+                catch (Exception ex) { results["chatMessagesCountError"] = ex.Message; }
+
+                // 4. Check Employees table columns
+                var empCols = new List<string>();
+                try
+                {
+                    using var cmd4 = conn.CreateCommand();
+                    cmd4.CommandText = "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME='Employees' ORDER BY ORDINAL_POSITION";
+                    using var r4 = await cmd4.ExecuteReaderAsync();
+                    while (await r4.ReadAsync()) empCols.Add(r4.GetString(0));
+                    results["employeesColumns"] = empCols;
+                }
+                catch (Exception ex) { results["employeesError"] = ex.Message; }
+
+                // 5. Test INSERT into ChatMessages
+                try
+                {
+                    using var cmd5 = conn.CreateCommand();
+                    cmd5.CommandText = "INSERT INTO ChatMessages (SenderId, ReceiverId, Message, MessageType, IsRead, SentAt) OUTPUT INSERTED.Id VALUES (0, NULL, '__diag_test__', 'Text', 1, GETDATE())";
+                    var testId = await cmd5.ExecuteScalarAsync();
+                    results["insertTest"] = $"OK - inserted id={testId}";
+                    // Clean up
+                    using var cmd6 = conn.CreateCommand();
+                    cmd6.CommandText = "DELETE FROM ChatMessages WHERE Message='__diag_test__'";
+                    await cmd6.ExecuteNonQueryAsync();
+                }
+                catch (Exception ex) { results["insertTestError"] = ex.GetBaseException().Message; }
+
+                // 6. Test SELECT from Users
+                try
+                {
+                    using var cmd7 = conn.CreateCommand();
+                    cmd7.CommandText = "SELECT TOP 3 Id, Username FROM Users";
+                    using var r7 = await cmd7.ExecuteReaderAsync();
+                    var users = new List<Dictionary<string, object>>();
+                    while (await r7.ReadAsync())
+                    {
+                        users.Add(new Dictionary<string, object> { { "id", r7[0] }, { "username", r7[1] } });
+                    }
+                    results["usersSample"] = users;
+                }
+                catch (Exception ex) { results["usersSampleError"] = ex.GetBaseException().Message; }
+
+                // 7. Test GetActiveUsersRaw
+                try
+                {
+                    var activeUsers = await _chatService.GetActiveUsersRaw();
+                    results["activeUsersCount"] = activeUsers.Count;
+                    results["activeUsers"] = activeUsers;
+                }
+                catch (Exception ex) { results["activeUsersError"] = ex.GetBaseException().Message; }
+            }
+            finally
+            {
+                if (!wasOpen && conn.State == System.Data.ConnectionState.Open)
+                    await conn.CloseAsync();
+            }
+
+            return Json(results);
+        }
+
         [HttpGet]
         public async Task<IActionResult> GetPrivateMessages(int user1Id, int user2Id)
         {

@@ -1,0 +1,170 @@
+@{
+    ViewData["Title"] = "Upload Live Screen";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <!-- Header -->
+            <div class="card border-0 mb-4" style="background:rgba(15,23,42,0.7);">
+                <div class="card-body text-center py-4">
+                    <h3 style="color:#e2e8f0;font-weight:700;">
+                        <i class="fas fa-upload me-2" style="color:#818cf8;"></i>Upload to Live Screen
+                    </h3>
+                    <p style="color:#94a3b8;font-size:0.9rem;">Upload a Word file (.docx) to display on the Dashboard Live Screen</p>
+                </div>
+            </div>
+
+            <!-- Upload Area -->
+            <div class="card border-0" style="background:rgba(30,41,59,0.7);">
+                <div class="card-body p-5">
+                    <div id="dropZone" style="border:2px dashed rgba(99,102,241,0.5);border-radius:16px;padding:50px 20px;text-align:center;cursor:pointer;transition:all 0.3s;">
+                        <i class="fas fa-cloud-upload-alt fa-3x mb-3" style="color:#818cf8;"></i>
+                        <p style="color:#cbd5e1;font-size:1.1rem;font-weight:600;">Drag & Drop your .docx file here</p>
+                        <p style="color:#64748b;font-size:0.85rem;">or click to browse &bull; Max 10MB</p>
+                        <input type="file" id="fileInput" accept=".docx" style="display:none;" />
+                    </div>
+
+                    <!-- Progress -->
+                    <div id="progressArea" style="display:none;" class="mt-4">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <i class="fas fa-file-word" style="color:#818cf8;"></i>
+                            <span id="fileName" style="color:#e2e8f0;font-weight:600;"></span>
+                            <button id="removeFile" class="btn btn-sm" style="background:rgba(239,68,68,0.2);color:#f87171;border:none;">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <button id="uploadBtn" class="btn w-100 py-2" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;font-weight:600;border:none;">
+                            <i class="fas fa-broadcast-tower me-2"></i>Publish to Live Screen
+                        </button>
+                    </div>
+
+                    <!-- Message -->
+                    <div id="msgArea" style="display:none;" class="mt-3 p-3 rounded-lg text-center"></div>
+                </div>
+            </div>
+
+            <!-- Preview -->
+            <div class="card border-0 mt-4" style="background:rgba(30,41,59,0.7);">
+                <div class="card-body">
+                    <h5 style="color:#e2e8f0;font-weight:600;">
+                        <i class="fas fa-eye me-2" style="color:#818cf8;"></i>Current Live Screen Preview
+                    </h5>
+                    <hr style="border-color:rgba(100,116,139,0.2);">
+                    <div id="previewArea" style="color:#94a3b8;font-size:0.9rem;">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const progressArea = document.getElementById('progressArea');
+    const fileNameSpan = document.getElementById('fileName');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const removeFileBtn = document.getElementById('removeFile');
+    const msgArea = document.getElementById('msgArea');
+    const previewArea = document.getElementById('previewArea');
+    let selectedFile = null;
+
+    // Click to browse
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    // File selected
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) selectFile(e.target.files[0]);
+    });
+
+    // Drag & drop
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = '#818cf8';
+        dropZone.style.background = 'rgba(99,102,241,0.1)';
+    });
+    dropZone.addEventListener('dragleave', () => {
+        dropZone.style.borderColor = 'rgba(99,102,241,0.5)';
+        dropZone.style.background = 'transparent';
+    });
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.style.borderColor = 'rgba(99,102,241,0.5)';
+        dropZone.style.background = 'transparent';
+        if (e.dataTransfer.files.length > 0) selectFile(e.dataTransfer.files[0]);
+    });
+
+    function selectFile(file) {
+        if (!file.name.endsWith('.docx')) {
+            showMsg('Only .docx files are allowed!', false);
+            return;
+        }
+        selectedFile = file;
+        fileNameSpan.textContent = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+        dropZone.style.display = 'none';
+        progressArea.style.display = 'block';
+        msgArea.style.display = 'none';
+    }
+
+    // Remove file
+    removeFileBtn.addEventListener('click', () => {
+        selectedFile = null;
+        fileInput.value = '';
+        dropZone.style.display = 'block';
+        progressArea.style.display = 'none';
+    });
+
+    // Upload
+    uploadBtn.addEventListener('click', async () => {
+        if (!selectedFile) return;
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Uploading...';
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        try {
+            const res = await fetch('/LiveScreen/UploadFile', { method: 'POST', body: formData });
+            const data = await res.json();
+            showMsg(data.message, data.success);
+            if (data.success) {
+                selectedFile = null;
+                fileInput.value = '';
+                dropZone.style.display = 'block';
+                progressArea.style.display = 'none';
+                loadPreview();
+            }
+        } catch (err) {
+            showMsg('Upload failed: ' + err.message, false);
+        }
+        uploadBtn.disabled = false;
+        uploadBtn.innerHTML = '<i class="fas fa-broadcast-tower me-2"></i>Publish to Live Screen';
+    });
+
+    function showMsg(text, success) {
+        msgArea.style.display = 'block';
+        msgArea.style.background = success ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)';
+        msgArea.style.color = success ? '#4ade80' : '#f87171';
+        msgArea.innerHTML = '<i class="fas fa-' + (success ? 'check-circle' : 'exclamation-circle') + ' me-2"></i>' + text;
+        setTimeout(() => { msgArea.style.display = 'none'; }, 5000);
+    }
+
+    // Load current preview
+    async function loadPreview() {
+        try {
+            const res = await fetch('/LiveScreen/GetData');
+            const data = await res.json();
+            if (data.data && data.data.htmlContent) {
+                previewArea.innerHTML = data.data.htmlContent;
+            } else {
+                previewArea.innerHTML = '<p style="color:#64748b;text-align:center;padding:20px;">No content on Live Screen yet. Upload a Word file to get started.</p>';
+            }
+        } catch {
+            previewArea.innerHTML = '<p style="color:#64748b;">Error loading preview.</p>';
+        }
+    }
+    loadPreview();
+</script>
+}

@@ -1,0 +1,388 @@
+@model FrontOfficeERP.Models.TaskAssignment
+@{
+    ViewData["Title"] = "Task Details";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var canEdit = ViewBag.CanEdit as bool? ?? false;
+    var statusColors = new Dictionary<string, string>
+    {
+        { "Pending", "bg-warning text-dark" },
+        { "InProgress", "bg-info text-white" },
+        { "Completed", "bg-success text-white" },
+        { "Overdue", "bg-danger text-white" },
+        { "OnHold", "bg-secondary text-white" }
+    };
+    var statusClass = Model.Status != null && statusColors.ContainsKey(Model.Status)
+        ? statusColors[Model.Status] : "bg-secondary text-white";
+}
+
+<style>
+    .task-card { border: none; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+    .reply-card { border-left: 3px solid #0d6efd; border-radius: 0 8px 8px 0; }
+    .progress-bar-custom { height: 24px; font-size: 13px; line-height: 24px; }
+    .task-section { margin-bottom: 20px; }
+    .section-title { font-weight: 600; color: #495057; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 2px solid #e9ecef; }
+    .badge-status { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 500; }
+    .reply-form textarea { resize: vertical; min-height: 80px; }
+    @@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .fade-in { animation: fadeIn 0.3s ease-in; }
+</style>
+
+<div class="container-fluid py-4">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/Task/Index">Tasks</a></li>
+            <li class="breadcrumb-item active">Task #@Model.Id</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- LEFT: Task Details -->
+        <div class="col-lg-8">
+            <div class="card task-card mb-4">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-tasks me-2"></i>
+                        @(Model.TaskMaster != null ? Model.TaskMaster.TaskName : "Task #" + Model.Id)
+                    </h5>
+                    <span class="badge bg-light text-dark badge-status">@Model.Status</span>
+                </div>
+                <div class="card-body">
+                    <!-- Task Info Grid -->
+                    <div class="row task-section">
+                        <div class="col-md-6">
+                            <p><strong>Assigned To:</strong> @(Model.Employee != null ? Model.Employee.FullName : "N/A")</p>
+                            <p><strong>Assigned By:</strong> @(Model.AssignedByUser != null ? Model.AssignedByUser.Username : "Admin")</p>
+                            <p><strong>Assigned Date:</strong> @(Model.AssignedDate is DateTime adt ? adt.ToString("dd-MMM-yyyy") : Model.AssignedDate)</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Due Date:</strong>
+                                @(Model.DueDate is DateTime ddt ? ddt.ToString("dd-MMM-yyyy") : Model.DueDate)
+                                @if (Model.DueDate is DateTime ddtCmp && ddtCmp < DateTime.Today && Model.Status != "Completed")
+                                {
+                                    <span class="badge bg-danger ms-2">Overdue</span>
+                                }
+                            </p>
+                            <p><strong>Status:</strong> <span class="badge @statusClass">@Model.Status</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Progress -->
+                    <div class="task-section">
+                        <div class="section-title"><i class="fas fa-chart-line me-1"></i> Progress</div>
+                        <div class="progress progress-bar-custom rounded-pill">
+                            <div class="progress-bar bg-success progress-bar-striped progress-bar-animated"
+                                 role="progressbar"
+                                 style="width: @Model.Progress%"
+                                 aria-valuenow="@Model.Progress"
+                                 aria-valuemin="0" aria-valuemax="100">
+                                @Model.Progress%
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Remarks -->
+                    @if (!string.IsNullOrEmpty(Model.Remarks))
+                    {
+                        <div class="task-section">
+                            <div class="section-title"><i class="fas fa-sticky-note me-1"></i> Remarks</div>
+                            <div class="p-3 bg-light rounded">@Model.Remarks</div>
+                        </div>
+                    }
+
+                    <!-- Update Progress (if can edit) -->
+                    @if (canEdit)
+                    {
+                        <div class="task-section p-3 border rounded bg-light">
+                            <div class="section-title"><i class="fas fa-edit me-1"></i> Update Task</div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-3">
+                                    <label class="form-label small">Progress (%)</label>
+                                    <input type="range" id="progressSlider" class="form-range" min="0" max="100" value="@Model.Progress"
+                                           oninput="document.getElementById('progressValue').textContent = this.value + '%'" />
+                                    <span id="progressValue" class="text-muted small">@Model.Progress%</span>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Status</label>
+                                    <select id="statusSelect" class="form-select form-select-sm">
+                                        @Html.Raw("<option value=\"Pending\"" + (Model.Status == "Pending" ? " selected" : "") + ">Pending</option>")
+                                        @Html.Raw("<option value=\"InProgress\"" + (Model.Status == "InProgress" ? " selected" : "") + ">In Progress</option>")
+                                        @Html.Raw("<option value=\"Completed\"" + (Model.Status == "Completed" ? " selected" : "") + ">Completed</option>")
+                                        @Html.Raw("<option value=\"OnHold\"" + (Model.Status == "OnHold" ? " selected" : "") + ">On Hold</option>")
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Remarks</label>
+                                    <input type="text" id="remarksInput" class="form-control form-control-sm"
+                                           placeholder="Add remarks..." value="@Model.Remarks" />
+                                </div>
+                                <div class="col-md-2">
+                                    <button onclick="updateProgress()" class="btn btn-primary btn-sm w-100">
+                                        <i class="fas fa-save me-1"></i> Save
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- REPLIES SECTION -->
+            <div class="card task-card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-comments me-2"></i> Replies & Work Updates</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Reply List -->
+                    <div id="repliesList">
+                        <div class="text-center text-muted py-3">
+                            <i class="fas fa-spinner fa-spin me-2"></i> Loading replies...
+                        </div>
+                    </div>
+
+                    <!-- Reply Form -->
+                    <div class="reply-form mt-3 p-3 border rounded bg-light">
+                        <div class="section-title"><i class="fas fa-reply me-1"></i> Reply / Update Work</div>
+                        <textarea id="replyText" class="form-control mb-2" rows="3"
+                                  placeholder="Describe your work progress, ask questions, or provide updates..."></textarea>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-3">
+                                <label class="form-label small">Status</label>
+                                <select id="replyStatus" class="form-select form-select-sm">
+                                    @Html.Raw("<option value=\"InProgress\" selected>In Progress</option>")
+                                    @Html.Raw("<option value=\"Completed\">Completed</option>")
+                                    @Html.Raw("<option value=\"OnHold\">On Hold</option>")
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small">Progress (%)</label>
+                                <input type="number" id="replyProgress" class="form-control form-control-sm"
+                                       min="0" max="100" value="@Model.Progress" />
+                            </div>
+                            <div class="col-md-6 text-end">
+                                <button onclick="submitReply()" class="btn btn-success">
+                                    <i class="fas fa-paper-plane me-1"></i> Send Reply
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT: Notifications Sidebar -->
+        <div class="col-lg-4">
+            <div class="card task-card mb-4">
+                <div class="card-header bg-dark text-white">
+                    <h5 class="mb-0"><i class="fas fa-bell me-2"></i> Task Timeline</h5>
+                </div>
+                <div class="card-body">
+                    <div id="notificationsList">
+                        <div class="text-center text-muted py-3">
+                            <i class="fas fa-spinner fa-spin me-2"></i> Loading...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card task-card">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i> Quick Info</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-2"><i class="fas fa-calendar-plus me-2 text-muted"></i> Created: @(Model.CreatedAt is DateTime cdt ? cdt.ToString("dd-MMM-yyyy") : Model.CreatedAt)</li>
+                        <li class="mb-2"><i class="fas fa-calendar-check me-2 text-muted"></i> Last Updated: @(Model.UpdatedAt is DateTime udt ? udt.ToString("dd-MMM-yyyy") : Model.UpdatedAt)</li>
+                        <li><i class="fas fa-hashtag me-2 text-muted"></i> Task ID: #@Model.Id</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        var taskId = @Model.Id;
+        var loadingReplies = false;
+
+        $(document).ready(function () {
+            loadReplies();
+            loadNotifications();
+        });
+
+        // ===== LOAD REPLIES =====
+        function loadReplies() {
+            if (loadingReplies) return;
+            loadingReplies = true;
+
+            $.get('/Task/GetReplies', { taskId: taskId })
+                .done(function (data) {
+                    var html = '';
+                    if (data && data.length > 0) {
+                        data.forEach(function (r) {
+                            var statusBadge = getStatusBadge(r.statusAtTime);
+                            html += '<div class="reply-card card mb-2 fade-in">';
+                            html += '  <div class="card-body py-2 px-3">';
+                            html += '    <div class="d-flex justify-content-between align-items-center mb-1">';
+                            html += '      <strong><i class="fas fa-user-circle me-1 text-primary"></i>' + escapeHtml(r.replyByName) + '</strong>';
+                            html += '      <small class="text-muted">' + r.createdAt + '</small>';
+                            html += '    </div>';
+                            html += '    <p class="mb-2">' + escapeHtml(r.replyText) + '</p>';
+                            html += '    <div class="d-flex gap-2 align-items-center">';
+                            html += '      ' + statusBadge;
+                            html += '      <span class="badge bg-light text-dark"><i class="fas fa-tasks me-1"></i>' + r.progressAtTime + '%</span>';
+                            html += '    </div>';
+                            html += '  </div>';
+                            html += '</div>';
+                        });
+                    } else {
+                        html = '<div class="text-center text-muted py-4">';
+                        html += '  <i class="fas fa-comments fa-2x mb-2"></i>';
+                        html += '  <p>No replies yet. Be the first to update!</p>';
+                        html += '</div>';
+                    }
+                    $('#repliesList').html(html);
+                })
+                .fail(function () {
+                    $('#repliesList').html('<div class="alert alert-warning">Failed to load replies.</div>');
+                })
+                .always(function () { loadingReplies = false; });
+        }
+
+        // ===== SUBMIT REPLY =====
+        function submitReply() {
+            var replyText = $('#replyText').val().trim();
+            var status = $('#replyStatus').val();
+            var progress = parseInt($('#replyProgress').val()) || 0;
+
+            if (!replyText) {
+                alert('Please enter a reply message.');
+                return;
+            }
+
+            var btn = $(event.target).closest('button');
+            btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i> Sending...');
+
+            $.post('/Task/ReplyTask', {
+                taskAssignmentId: taskId,
+                replyText: replyText,
+                status: status,
+                progress: progress
+            })
+            .done(function (data) {
+                if (data.success) {
+                    $('#replyText').val('');
+                    $('#replyProgress').val(progress);
+                    loadReplies();
+                    showToast('Reply sent! The assigning user has been notified.', 'success');
+                } else {
+                    alert(data.message || 'Failed to send reply.');
+                }
+            })
+            .fail(function () {
+                alert('Error sending reply. Please try again.');
+            })
+            .always(function () {
+                btn.prop('disabled', false).html('<i class="fas fa-paper-plane me-1"></i> Send Reply');
+            });
+        }
+
+        // ===== UPDATE PROGRESS =====
+        function updateProgress() {
+            var progress = parseInt($('#progressSlider').val()) || 0;
+            var status = $('#statusSelect').val();
+            var remarks = $('#remarksInput').val();
+
+            $.post('/Task/UpdateProgress', {
+                id: taskId,
+                progress: progress,
+                status: status,
+                remarks: remarks
+            })
+            .done(function (data) {
+                if (data.success) {
+                    showToast('Task updated successfully!', 'success');
+                    setTimeout(function () { location.reload(); }, 1000);
+                } else {
+                    alert(data.message || 'Failed to update.');
+                }
+            })
+            .fail(function () {
+                alert('Error updating task.');
+            });
+        }
+
+        // ===== LOAD NOTIFICATIONS =====
+        function loadNotifications() {
+            $.get('/TaskNotification/GetUserNotifications')
+                .done(function (data) {
+                    var html = '';
+                    if (data && data.length > 0) {
+                        data.slice(0, 10).forEach(function (n) {
+                            var icon = 'fas fa-bell';
+                            var color = 'text-primary';
+                            if (n.notificationType === 'task_assigned') { icon = 'fas fa-plus-circle'; color = 'text-info'; }
+                            else if (n.notificationType === 'task_completed') { icon = 'fas fa-check-circle'; color = 'text-success'; }
+                            else if (n.notificationType === 'task_reply') { icon = 'fas fa-reply'; color = 'text-warning'; }
+                            else if (n.notificationType === 'task_updated') { icon = 'fas fa-edit'; color = 'text-primary'; }
+
+                            html += '<div class="d-flex mb-3 ' + (n.isRead ? 'opacity-50' : '') + '">';
+                            html += '  <i class="' + icon + ' ' + color + ' me-2 mt-1"></i>';
+                            html += '  <div>';
+                            html += '    <div class="small"><strong>' + escapeHtml(n.title) + '</strong></div>';
+                            html += '    <div class="small text-muted">' + escapeHtml(n.description || '') + '</div>';
+                            html += '    <div class="small text-muted">' + n.createdAt + '</div>';
+                            html += '  </div>';
+                            html += '</div>';
+                        });
+                    } else {
+                        html = '<div class="text-center text-muted py-3"><small>No notifications</small></div>';
+                    }
+                    $('#notificationsList').html(html);
+                })
+                .fail(function () {
+                    $('#notificationsList').html('<div class="text-center text-muted py-3"><small>Unable to load</small></div>');
+                });
+        }
+
+        function getStatusBadge(status) {
+            var map = {
+                'Pending': 'bg-warning text-dark',
+                'InProgress': 'bg-info text-white',
+                'Completed': 'bg-success text-white',
+                'Overdue': 'bg-danger text-white',
+                'OnHold': 'bg-secondary text-white'
+            };
+            var cls = map[status] || 'bg-secondary text-white';
+            return '<span class="badge ' + cls + '">' + (status || 'N/A') + '</span>';
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            var div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showToast(message, type) {
+            var toast = '<div class="alert alert-' + type + ' alert-dismissible fade show position-fixed top-0 end-0 m-3" style="z-index:9999;" role="alert">';
+            toast += message;
+            toast += '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+            toast += '</div>';
+            $('body').append(toast);
+            setTimeout(function () { $('.alert').alert('close'); }, 4000);
+        }
+
+        // ===== SIGNALR: Listen for real-time task notifications =====
+        if (typeof connection !== 'undefined' && connection) {
+            connection.on("ReceiveTaskNotification", function (data) {
+                if (data.taskId === taskId) {
+                    loadReplies();
+                }
+                loadNotifications();
+                showToast(data.message, 'info');
+            });
+        }
+    </script>
+}

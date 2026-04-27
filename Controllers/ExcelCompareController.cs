@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using FrontOfficeERP.Services;
 using Microsoft.AspNetCore.Mvc;
 using System.Data;
 
@@ -8,15 +9,19 @@ namespace FrontOfficeERP.Controllers
     {
         private readonly IWebHostEnvironment _env;
         private readonly ILogger<ExcelCompareController> _logger;
+        private readonly AuthService _authService;
 
-        public ExcelCompareController(IWebHostEnvironment env, ILogger<ExcelCompareController> logger)
+        public ExcelCompareController(IWebHostEnvironment env, ILogger<ExcelCompareController> logger, AuthService authService)
         {
             _env = env;
             _logger = logger;
+            _authService = authService;
         }
 
         public IActionResult Index()
         {
+            if (!_authService.HasModuleAccess("ExcelCompare"))
+                return RedirectToAction("AccessDenied", "Account");
             return View();
         }
 
@@ -25,19 +30,30 @@ namespace FrontOfficeERP.Controllers
         /// Returns token + column headers. NO server memory used.
         /// </summary>
         [HttpPost]
+        [IgnoreAntiforgeryToken]
         public async Task<IActionResult> UploadFiles(IFormFile file1, IFormFile file2)
         {
             try
             {
+                if (!_authService.HasModuleAccess("ExcelCompare"))
+                    return Json(new { success = false, message = "Access denied." });
+
                 if (file1 == null || file2 == null)
                     return Json(new { success = false, message = "Please upload both files." });
+
+                // Validate file extensions
+                var allowedExtensions = new[] { ".xlsx", ".xls" };
+                var ext1 = Path.GetExtension(file1.FileName)?.ToLowerInvariant();
+                var ext2 = Path.GetExtension(file2.FileName)?.ToLowerInvariant();
+                if (!allowedExtensions.Contains(ext1) || !allowedExtensions.Contains(ext2))
+                    return Json(new { success = false, message = "Only Excel files (.xlsx, .xls) are allowed." });
 
                 // Token = folder name. Files live on disk, no dictionary needed.
                 var token = Guid.NewGuid().ToString("N");
                 var sessionDir = Path.Combine(_env.WebRootPath, "uploads", "excelcompare", token);
                 Directory.CreateDirectory(sessionDir);
 
-                // Save File 1
+                // Save File 1 (use only extension, not full filename to prevent path traversal)
                 var file1Path = Path.Combine(sessionDir, "file1.xlsx");
                 using (var fs = new FileStream(file1Path, FileMode.Create))
                     await file1.CopyToAsync(fs);
@@ -51,8 +67,8 @@ namespace FrontOfficeERP.Controllers
                 var metaPath = Path.Combine(sessionDir, "meta.json");
                 System.IO.File.WriteAllText(metaPath, System.Text.Json.JsonSerializer.Serialize(new
                 {
-                    file1Name = file1.FileName,
-                    file2Name = file2.FileName,
+                    file1Name = Path.GetFileName(file1.FileName),
+                    file2Name = Path.GetFileName(file2.FileName),
                     createdAt = DateTime.Now
                 }));
 
@@ -89,8 +105,8 @@ namespace FrontOfficeERP.Controllers
                 {
                     success = true,
                     token = token,
-                    file1Name = file1.FileName,
-                    file2Name = file2.FileName,
+                    file1Name = Path.GetFileName(file1.FileName),
+                    file2Name = Path.GetFileName(file2.FileName),
                     headers1 = headers1,
                     headers2 = headers2,
                     rowCount1 = rowCount1,
@@ -108,10 +124,14 @@ namespace FrontOfficeERP.Controllers
         /// Preview: check matching reference values between two files
         /// </summary>
         [HttpPost]
+        [IgnoreAntiforgeryToken]
         public IActionResult GetPreview(string token, string refColumn1, string refColumn2)
         {
             try
             {
+                if (!_authService.HasModuleAccess("ExcelCompare"))
+                    return Json(new { success = false, message = "Access denied." });
+
                 var sessionDir = GetSessionDir(token);
                 if (sessionDir == null)
                     return Json(new { success = false, message = "Session expired. Please upload files again." });
@@ -153,10 +173,14 @@ namespace FrontOfficeERP.Controllers
         /// Step 2: Match and merge by reference column
         /// </summary>
         [HttpPost]
+        [IgnoreAntiforgeryToken]
         public IActionResult MatchAndMerge(string token, string refColumn1, string refColumn2)
         {
             try
             {
+                if (!_authService.HasModuleAccess("ExcelCompare"))
+                    return Json(new { success = false, message = "Access denied." });
+
                 var sessionDir = GetSessionDir(token);
                 if (sessionDir == null)
                     return Json(new { success = false, message = "Session expired. Please upload files again." });

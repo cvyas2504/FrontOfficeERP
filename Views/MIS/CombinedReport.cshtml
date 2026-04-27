@@ -31,58 +31,122 @@
     </div>
 </div>
 
+@functions {
+    public static object GetProp(dynamic obj, string prop)
+    {
+        if (obj == null) return 0m;
+        try { return obj.GetType().GetProperty(prop)?.GetValue(obj) ?? 0m; }
+        catch { return 0m; }
+    }
+    public static string FormatDec(object val) { return ((decimal)val).ToString("N2"); }
+}
+
 @if (daySummary != null && daySummary.Any())
 {
     <!-- Grand Summary Cards -->
     <div class="row mb-4">
-        <div class="col-md-2"><div class="card border-primary shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Grand Total</small><h5 class="text-primary mb-0">₹@(GetProp(grand, "Total"))</h5></div></div></div>
-        <div class="col-md-2"><div class="card border-success shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">OPD Cash</small><h5 class="text-success mb-0">₹@(GetProp(grand, "OpdCash"))</h5></div></div></div>
-        <div class="col-md-2"><div class="card border-info shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">IPD Cash</small><h5 class="text-info mb-0">₹@(GetProp(grand, "IpdCash"))</h5></div></div></div>
-        <div class="col-md-2"><div class="card border-warning shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Card/DC</small><h5 class="text-warning mb-0">₹@(GetProp(grand, "CardDC"))</h5></div></div></div>
-        <div class="col-md-2"><div class="card border-secondary shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Online</small><h5 class="text-secondary mb-0">₹@(((decimal)GetProp(grand, "Paytm") + (decimal)GetProp(grand, "TransferAC") + (decimal)GetProp(grand, "TransferHO")).ToString("N2"))</h5></div></div></div>
-        <div class="col-md-2"><div class="card border-danger shadow-sm"><div class="card-body text-center p-2"><small class="text-muted">Denom Total</small><h5 class="text-danger mb-0">₹@(GetProp(grand, "DenominationTotal"))</h5></div></div></div>
+        <div class="col-md-2 mb-2">
+            <div class="card border-primary shadow-sm">
+                <div class="card-body text-center p-2">
+                    <small class="text-muted">Grand Total</small>
+                    <h5 class="text-primary mb-0">@FormatDec(GetProp(grand, "NetAmount"))</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 mb-2">
+            <div class="card border-success shadow-sm">
+                <div class="card-body text-center p-2">
+                    <small class="text-muted">OPD Cash</small>
+                    <h5 class="text-success mb-0">@FormatDec(GetProp(grand, "NetOpdCash"))</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 mb-2">
+            <div class="card border-info shadow-sm">
+                <div class="card-body text-center p-2">
+                    <small class="text-muted">IPD Cash</small>
+                    <h5 class="text-info mb-0">@FormatDec(GetProp(grand, "NetIpdCash"))</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 mb-2">
+            <div class="card border-warning shadow-sm">
+                <div class="card-body text-center p-2">
+                    <small class="text-muted">Card</small>
+                    <h5 class="text-warning mb-0">@FormatDec(GetProp(grand, "Card"))</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 mb-2">
+            <div class="card border-secondary shadow-sm">
+                <div class="card-body text-center p-2">
+                    <small class="text-muted">Online/Transfer</small>
+                    <h5 class="text-secondary mb-0">@FormatDec((decimal)GetProp(grand, "NeftIMPS") + (decimal)GetProp(grand, "TransferAC") + (decimal)GetProp(grand, "TransferHO"))</h5>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-2 mb-2">
+            <div class="card border-danger shadow-sm">
+                <div class="card-body text-center p-2">
+                    <small class="text-muted">Denom Total</small>
+                    <h5 class="text-danger mb-0">@FormatDec(GetProp(grand, "DenominationTotal"))</h5>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Day-wise Report -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-dark text-white d-flex justify-content-between">
             <span><i class="fas fa-table me-2"></i>Day-wise Collection</span>
-            <span class="badge bg-light text-dark">@(daySummary.Count()) Days</span>
+            <span class="badge bg-light text-dark">@daySummary.Count() Days</span>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover table-sm mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Date</th><th>Staff</th>
-                            <th class="text-end">OPD Cash</th><th class="text-end">OPD Disc</th><th class="text-end">OPD Ref</th>
-                            <th class="text-end">IPD Cash</th><th class="text-end">IPD Disc</th><th class="text-end">IPD Ref</th>
-                            <th class="text-end">Cash</th><th class="text-end">Card/DC</th><th class="text-end">Online</th>
-                            <th class="text-end">Total</th><th class="text-end">Denom</th><th class="text-end">Diff</th>
+                            <th>Date</th>
+                            <th>Staff</th>
+                            <th class="text-end">OPD Cash</th>
+                            <th class="text-end">OPD Disc</th>
+                            <th class="text-end">OPD Ref</th>
+                            <th class="text-end">IPD Cash</th>
+                            <th class="text-end">IPD Disc</th>
+                            <th class="text-end">IPD Ref</th>
+                            <th class="text-end">Total Cash</th>
+                            <th class="text-end">Card</th>
+                            <th class="text-end">NEFT/IMPS</th>
+                            <th class="text-end">Transfer A/C</th>
+                            <th class="text-end">Transfer HO</th>
+                            <th class="text-end">Net Amount</th>
+                            <th class="text-end">Denom</th>
+                            <th class="text-end">Diff</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var d in daySummary)
                         {
-                            var online = (decimal)GetProp(d, "Paytm") + (decimal)GetProp(d, "TransferAC") + (decimal)GetProp(d, "TransferHO");
-                            var total = (decimal)GetProp(d, "Total");
+                            var netAmount = (decimal)GetProp(d, "NetAmount");
                             var denom = (decimal)GetProp(d, "DenominationTotal");
-                            var diff = total - denom;
+                            var diff = netAmount - denom;
                             var diffClass = diff == 0 ? "text-success" : Math.Abs(diff) < 1 ? "text-warning" : "text-danger";
                             var dateVal = (DateTime)GetProp(d, "Date");
                             <tr>
-                                <td class="fw-bold">@dateVal.ToString("dd-MMM-yyyy")</td>
+                                <td class="fw-bold" style="white-space:nowrap;">@dateVal.ToString("dd-MMM-yyyy")</td>
                                 <td>@GetProp(d, "StaffCount")</td>
-                                <td class="text-end">@(((decimal)GetProp(d, "OpdCash")).ToString("N2"))</td>
-                                <td class="text-end text-danger">@(((decimal)GetProp(d, "OpdDiscount")).ToString("N2"))</td>
-                                <td class="text-end text-danger">@(((decimal)GetProp(d, "OpdRefund")).ToString("N2"))</td>
-                                <td class="text-end">@(((decimal)GetProp(d, "IpdCash")).ToString("N2"))</td>
-                                <td class="text-end text-danger">@(((decimal)GetProp(d, "IpdDiscount")).ToString("N2"))</td>
-                                <td class="text-end text-danger">@(((decimal)GetProp(d, "IpdRefund")).ToString("N2"))</td>
-                                <td class="text-end">@(((decimal)GetProp(d, "Cash")).ToString("N2"))</td>
-                                <td class="text-end">@(((decimal)GetProp(d, "CardDC")).ToString("N2"))</td>
-                                <td class="text-end">@online.ToString("N2")</td>
-                                <td class="text-end fw-bold">@total.ToString("N2")</td>
+                                <td class="text-end">@FormatDec(GetProp(d, "NetOpdCash"))</td>
+                                <td class="text-end text-danger">@FormatDec(GetProp(d, "OpdDiscount"))</td>
+                                <td class="text-end text-danger">@FormatDec(GetProp(d, "OpdRefund"))</td>
+                                <td class="text-end">@FormatDec(GetProp(d, "NetIpdCash"))</td>
+                                <td class="text-end text-danger">@FormatDec(GetProp(d, "IpdDiscount"))</td>
+                                <td class="text-end text-danger">@FormatDec(GetProp(d, "IpdRefund"))</td>
+                                <td class="text-end">@FormatDec(GetProp(d, "TotalCash"))</td>
+                                <td class="text-end">@FormatDec(GetProp(d, "Card"))</td>
+                                <td class="text-end">@FormatDec(GetProp(d, "NeftIMPS"))</td>
+                                <td class="text-end">@FormatDec(GetProp(d, "TransferAC"))</td>
+                                <td class="text-end">@FormatDec(GetProp(d, "TransferHO"))</td>
+                                <td class="text-end fw-bold">@netAmount.ToString("N2")</td>
                                 <td class="text-end">@denom.ToString("N2")</td>
                                 <td class="text-end fw-bold @diffClass">@diff.ToString("N2")</td>
                             </tr>
@@ -90,19 +154,22 @@
                     </tbody>
                     <tfoot class="table-dark">
                         <tr>
-                            <td class="fw-bold">GRAND</td><td></td>
-                            <td class="text-end fw-bold">@(((decimal)GetProp(grand, "OpdCash")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "OpdDiscount")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "OpdRefund")).ToString("N2"))</td>
-                            <td class="text-end fw-bold">@(((decimal)GetProp(grand, "IpdCash")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "IpdDiscount")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "IpdRefund")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "Cash")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "CardDC")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "Paytm") + (decimal)GetProp(grand, "TransferAC") + (decimal)GetProp(grand, "TransferHO")).ToString("N2"))</td>
-                            <td class="text-end fw-bold">@(((decimal)GetProp(grand, "Total")).ToString("N2"))</td>
-                            <td class="text-end">@(((decimal)GetProp(grand, "DenominationTotal")).ToString("N2"))</td>
-                            <td class="text-end fw-bold">@( (((decimal)GetProp(grand, "Total")) - ((decimal)GetProp(grand, "DenominationTotal"))).ToString("N2"))</td>
+                            <td class="fw-bold">GRAND</td>
+                            <td></td>
+                            <td class="text-end fw-bold">@FormatDec(GetProp(grand, "NetOpdCash"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "OpdDiscount"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "OpdRefund"))</td>
+                            <td class="text-end fw-bold">@FormatDec(GetProp(grand, "NetIpdCash"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "IpdDiscount"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "IpdRefund"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "TotalCash"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "Card"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "NeftIMPS"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "TransferAC"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "TransferHO"))</td>
+                            <td class="text-end fw-bold">@FormatDec(GetProp(grand, "NetAmount"))</td>
+                            <td class="text-end">@FormatDec(GetProp(grand, "DenominationTotal"))</td>
+                            <td class="text-end fw-bold">@FormatDec((decimal)GetProp(grand, "NetAmount") - (decimal)GetProp(grand, "DenominationTotal"))</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -112,30 +179,34 @@
 
     <!-- Staff-wise Report -->
     <div class="card shadow-sm mb-4">
-        <div class="card-header bg-success text-white"><i class="fas fa-users me-2"></i>Staff-wise Collection</div>
+        <div class="card-header bg-success text-white"><i class="fas fa-users me-2"></i>Staff-wise Denomination Summary</div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-hover table-sm mb-0">
                     <thead class="table-light">
-                        <tr><th>#</th><th>Staff Name</th><th>Days</th><th class="text-end">OPD Cash</th><th class="text-end">IPD Cash</th><th class="text-end">Card/DC</th><th class="text-end">Online</th><th class="text-end">Total</th></tr>
+                        <tr><th>#</th><th>Staff Name</th><th class="text-end">Days Worked</th><th class="text-end">Total Collection</th></tr>
                     </thead>
                     <tbody>
                         @{ int sRank = 1; }
                         @foreach (var s in staffSummary)
                         {
+                            var badge = sRank <= 3 ? "bg-warning text-dark" : "bg-secondary";
                             <tr>
-                                <td>@sRank</td>
+                                <td><span class="badge @badge">@sRank</span></td>
                                 <td class="fw-bold">@GetProp(s, "StaffName")</td>
-                                <td>@GetProp(s, "Days")</td>
-                                <td class="text-end">@(((decimal)GetProp(s, "OpdCash")).ToString("N2"))</td>
-                                <td class="text-end">@(((decimal)GetProp(s, "IpdCash")).ToString("N2"))</td>
-                                <td class="text-end">@(((decimal)GetProp(s, "CardDC")).ToString("N2"))</td>
-                                <td class="text-end">@(((decimal)GetProp(s, "Online")).ToString("N2"))</td>
-                                <td class="text-end fw-bold">@(((decimal)GetProp(s, "Total")).ToString("N2"))</td>
+                                <td class="text-end">@GetProp(s, "Days")</td>
+                                <td class="text-end fw-bold">@FormatDec(GetProp(s, "Total"))</td>
                             </tr>
                             sRank++;
                         }
                     </tbody>
+                    <tfoot class="table-dark">
+                        <tr>
+                            <td colspan="2" class="fw-bold text-end">Grand Total</td>
+                            <td class="text-end">@staffSummary.Sum(s => (int)GetProp(s, "Days"))</td>
+                            <td class="text-end fw-bold">@FormatDec(staffSummary.Sum(s => (decimal)GetProp(s, "Total")))</td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
         </div>
@@ -144,13 +215,4 @@
 else
 {
     <div class="alert alert-info"><i class="fas fa-info-circle me-2"></i>No data found for the selected period.</div>
-}
-
-@functions {
-    public static object GetProp(dynamic obj, string prop)
-    {
-        if (obj == null) return 0m;
-        try { return obj.GetType().GetProperty(prop)?.GetValue(obj) ?? 0m; }
-        catch { return 0m; }
-    }
 }

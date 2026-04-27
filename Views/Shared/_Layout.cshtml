@@ -16,19 +16,31 @@
     <meta name="description" content="FrontOffice ERP - Hospital Management System" />
     <meta name="msapplication-TileColor" content="#0d47a1" />
 
-    <!-- PWA Icons & Manifest -->
+    <!-- PWA Icons & Manifest (loaded if available) -->
     <link rel="manifest" href="~/manifest.json" asp-append-version="true" />
-    <link rel="apple-touch-icon" href="~/icons/apple-touch-icon.png" asp-append-version="true" />
-    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192x192.png" asp-append-version="true" />
-    <link rel="icon" type="image/png" sizes="512x512" href="~/icons/icon-512x512.png" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/icons/apple-touch-icon.png" asp-append-version="true" onerror="this.style.display='none'" />
+    <link rel="icon" type="image/png" sizes="192x192" href="~/icons/icon-192x192.png" asp-append-version="true" onerror="this.style.display='none'" />
+    <link rel="icon" type="image/png" sizes="512x512" href="~/icons/icon-512x512.png" asp-append-version="true" onerror="this.style.display='none'" />
 
     <!-- Stylesheets -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/pwa.css" asp-append-version="true" />
 </head>
 <body>
+
+<!-- ==================== 3D ANIMATED BACKGROUND ==================== -->
+<div class="dash-3d-bg" id="dashBg">
+    <div class="dash-bg-layer dash-bg-mesh"></div>
+    <div class="dash-bg-layer dash-bg-orb" style="--ox:15%;--oy:20%;--size:420px;--c1:rgba(99,102,241,0.25);--c2:rgba(139,92,246,0.18);--dur:18s;--delay:0s;"></div>
+    <div class="dash-bg-layer dash-bg-orb" style="--ox:70%;--oy:10%;--size:350px;--c1:rgba(14,165,233,0.22);--c2:rgba(6,182,212,0.16);--dur:22s;--delay:-4s;"></div>
+    <div class="dash-bg-layer dash-bg-orb" style="--ox:80%;--oy:70%;--size:380px;--c1:rgba(236,72,153,0.2);--c2:rgba(244,63,94,0.14);--dur:20s;--delay:-8s;"></div>
+    <div class="dash-bg-layer dash-bg-orb" style="--ox:25%;--oy:75%;--size:300px;--c1:rgba(34,197,94,0.2);--c2:rgba(16,185,129,0.14);--dur:25s;--delay:-12s;"></div>
+    <div class="dash-bg-layer dash-bg-orb" style="--ox:50%;--oy:45%;--size:260px;--c1:rgba(245,158,11,0.18);--c2:rgba(249,115,22,0.12);--dur:16s;--delay:-6s;"></div>
+    <canvas id="dashParticles" class="dash-bg-particles"></canvas>
+    <div class="dash-bg-vignette"></div>
+</div>
+
     @{
         var userId = Context.Session.GetInt32("UserId");
         var username = Context.Session.GetString("Username");
@@ -41,7 +53,13 @@
         bool CanSee(string mod) => isAdmin || ((System.Collections.Generic.IEnumerable<string>)accessibleModules).Contains(mod);
 
         // If user has no IsAdmin in session, session is stale (pre-update) — force logout
+        // Also force logout if AccessibleModules is missing (needed for module visibility)
         if (!Context.Session.Keys.Contains("IsAdmin") && userId.HasValue)
+        {
+            Context.Response.Redirect(Url.Action("Logout", "Account"));
+            return;
+        }
+        if (!isAdmin && string.IsNullOrEmpty(Context.Session.GetString("AccessibleModules")) && userId.HasValue)
         {
             Context.Response.Redirect(Url.Action("Logout", "Account"));
             return;
@@ -70,121 +88,21 @@
     </div>
 
     <div class="d-flex" id="wrapper">
-        <!-- Sidebar (Desktop) / Overlay (Mobile) -->
-        <div class="bg-dark border-end" id="sidebar-wrapper">
-            <div class="sidebar-heading bg-primary text-white p-3 d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-building me-2"></i> FrontOffice ERP</span>
-                <button class="btn btn-sm text-white d-lg-none" onclick="toggleSidebar()" style="font-size:18px;">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="list-group list-group-flush">
-                <a href="@Url.Action("Index","Dashboard")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                    <i class="fas fa-tachometer-alt me-2"></i> Dashboard
-                </a>
-
-                @if (isAdmin)
-                {
-                    <div class="sidebar-heading text-secondary small p-2 ps-3 mt-2">ADMIN PANEL</div>
-                    <a href="@Url.Action("Users","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-users me-2"></i> Users
-                    </a>
-                    <a href="@Url.Action("Employees","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-id-badge me-2"></i> Employees
-                    </a>
-                    <a href="@Url.Action("Shifts","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-clock me-2"></i> Duty Shifts
-                    </a>
-                    <a href="@Url.Action("TaskMasters","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-tasks me-2"></i> Task Master
-                    </a>
-                    <a href="@Url.Action("UserAccess","Admin")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-key me-2"></i> User Access
-                    </a>
-                }
-
-                <div class="sidebar-heading text-secondary small p-2 ps-3 mt-2">MODULES</div>
-                @if (CanSee("DutyRoster"))
-                {
-                    <a href="@Url.Action("Index","DutyRoster")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-calendar-alt me-2"></i> Duty Roster
-                    </a>
-                }
-                @if (CanSee("Task"))
-                {
-                    <a href="@Url.Action("Index","Task")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-clipboard-check me-2"></i> To-Do Tasks
-                    </a>
-                }
-                @if (CanSee("PdfEditor"))
-                {
-                    <a href="@Url.Action("Index","PdfEditor")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-file-pdf me-2"></i> PDF Editor
-                    </a>
-                }
-                @if (CanSee("ExcelCompare"))
-                {
-                    <a href="@Url.Action("Index","ExcelCompare")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-file-excel me-2"></i> Excel Compare
-                    </a>
-                }
-                @if (CanSee("Chat"))
-                {
-                    <a href="@Url.Action("Chat","Chat")" class="list-group-item list-group-item-action bg-dark text-white border-end-0" style="position:relative;">
-                        <i class="fas fa-comments me-2"></i> Live Chat
-                        <span class="nav-chat-unread-badge" id="chat-unread-badge" style="display:none;"><span id="chat-unread-badge-count">0</span></span>
-                    </a>
-                }
-
-                @if (CanSee("CashCenter") || CanSee("CashReport") || CanSee("CompanyMaster") || CanSee("MIS"))
-                {
-                    <div class="sidebar-heading text-secondary small p-2 ps-3 mt-2">FINANCE</div>
-                }
-                @if (CanSee("CashCenter"))
-                {
-                    <a href="@Url.Action("Index","CashCenter")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-coins me-2"></i> Cash Center
-                    </a>
-                }
-                @if (CanSee("CashReport"))
-                {
-                    <a href="@Url.Action("Index","CashReport")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-cash-register me-2"></i> Cash Counter
-                    </a>
-                }
-                @if (CanSee("CompanyMaster"))
-                {
-                    <a href="@Url.Action("Index","CompanyMaster")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-building me-2"></i> Company Master
-                    </a>
-                }
-                @if (CanSee("MIS"))
-                {
-                    <a href="@Url.Action("Index","MIS")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-chart-pie me-2"></i> MIS Dashboard
-                    </a>
-                    <a href="@Url.Action("CombinedReport","MIS")" class="list-group-item list-group-item-action bg-dark text-white border-end-0">
-                        <i class="fas fa-chart-bar me-2"></i> Combined Report
-                    </a>
-                }
-            </div>
-        </div>
-
-        <!-- Sidebar Overlay (Mobile) -->
-        <div class="sidebar-overlay d-lg-none" id="sidebar-overlay" onclick="toggleSidebar()"></div>
-
-        <!-- Page Content -->
+        <!-- Page Content (NO SIDEBAR - all modules on Dashboard) -->
         <div id="page-content-wrapper" class="flex-grow-1 d-flex flex-column">
             <!-- Top Navigation -->
             <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom px-3 px-lg-4">
                 <div class="d-flex align-items-center w-100">
-                    <button class="btn btn-light border me-2 me-lg-3" id="menu-toggle" onclick="toggleSidebar()">
-                        <i class="fas fa-bars"></i>
-                    </button>
+                    <a href="@Url.Action("Index","Dashboard")" class="btn btn-outline-primary btn-sm me-2" id="btn-back-dash" title="Back to Dashboard">
+                        <i class="fas fa-th-large me-1"></i><span class="d-none d-sm-inline">Dashboard</span>
+                    </a>
                     <span class="navbar-brand mb-0 h1 text-primary" style="font-size:1.1rem;">
                         <i class="fas fa-building me-1 d-none d-sm-inline"></i> @ViewData["Title"]
                     </span>
                     <div class="ms-auto d-flex align-items-center gap-2">
+                        <a href="@Url.Action("Chat","Chat")" class="btn btn-outline-primary btn-sm" title="Live Chat">
+                            <i class="fas fa-comments me-1"></i><span class="d-none d-sm-inline">Chat</span>
+                        </a>
                         <span class="text-muted d-none d-md-inline"><i class="fas fa-user-circle me-1"></i> @employeeName</span>
                         @if (isAdmin)
                         {
@@ -212,34 +130,13 @@
     <!-- Mobile Bottom Navigation -->
     <nav class="mobile-bottom-nav d-lg-none" id="mobile-bottom-nav">
         <a href="@Url.Action("Index","Dashboard")" class="mobile-nav-item" data-page="dashboard">
-            <i class="fas fa-tachometer-alt"></i>
-            <span>Home</span>
+            <i class="fas fa-th-large"></i>
+            <span>Dashboard</span>
         </a>
-        @if (CanSee("DutyRoster"))
-        {
-            <a href="@Url.Action("Index","DutyRoster")" class="mobile-nav-item" data-page="dutyroster">
-                <i class="fas fa-calendar-alt"></i>
-                <span>Roster</span>
-            </a>
-        }
-        @if (CanSee("CashReport"))
-        {
-            <a href="@Url.Action("Index","CashReport")" class="mobile-nav-item" data-page="cashreport">
-                <i class="fas fa-cash-register"></i>
-                <span>Cash</span>
-            </a>
-        }
-        @if (CanSee("Chat"))
-        {
-            <a href="@Url.Action("Chat","Chat")" class="mobile-nav-item" data-page="chat" style="position:relative;">
-                <i class="fas fa-comments"></i>
-                <span>Chat</span>
-                <span class="mobile-chat-badge" id="mobile-chat-badge" style="display:none;">0</span>
-            </a>
-        }
-        <a href="javascript:void(0)" class="mobile-nav-item" onclick="toggleSidebar()" data-page="more">
-            <i class="fas fa-ellipsis-h"></i>
-            <span>More</span>
+        <a href="@Url.Action("Chat","Chat")" class="mobile-nav-item" data-page="chat" style="position:relative;">
+            <i class="fas fa-comments"></i>
+            <span>Chat</span>
+            <span class="mobile-chat-badge" id="mobile-chat-badge" style="display:none;">0</span>
         </a>
     </nav>
 
@@ -247,10 +144,10 @@
     <div id="chat-toast-container" style="position:fixed; top:80px; right:10px; left:10px; z-index:99999; display:flex; flex-direction:column; gap:10px; pointer-events:none; max-width:380px; margin-left:auto;">
     </div>
 
-    <!-- Chat Widget (hidden on mobile, chat page used instead) -->
-    <div id="chatWidget" class="d-none d-lg-block" style="position:fixed; bottom:20px; right:20px; z-index:9999;">
+    <!-- Chat Widget -->
+    <div id="chatWidget" style="position:fixed; bottom:80px; right:20px; z-index:100000;">
         <!-- Toggle Button -->
-        <button class="btn btn-primary btn-lg rounded-circle shadow" onclick="openChatWidget()" style="width:60px;height:60px; position:relative;" id="chatToggleBtn">
+        <button class="btn btn-primary btn-lg rounded-circle shadow" onclick="try{openChatWidget()}catch(e){console.error('openChatWidget error:',e)}" style="width:60px;height:60px; position:relative;" id="chatToggleBtn">
             <i class="fas fa-comments" id="chatBtnIcon"></i>
             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" id="chatBadge" style="display:none; font-size:10px; min-width:20px; height:20px; line-height:20px; padding:0 5px; animation: chatPulse 1.5s infinite;"></span>
         </button>
@@ -259,15 +156,15 @@
             <span style="position:absolute; top:-2px; right:-2px; width:10px; height:10px; background:#dc3545; border-radius:50;"></span>
         </div>
         <!-- Chat Box -->
-        <div id="chatBox" class="chat-state-closed flex-column" style="position:absolute; bottom:70px; right:0; width:380px; max-width:calc(100vw - 40px); background:white; border-radius:12px; box-shadow:0 4px 20px rgba(0,0,0,0.3); overflow:hidden;">
+        <div id="chatBox" class="chat-state-closed flex-column" style="position:absolute; bottom:70px; right:0; width:380px; max-width:calc(100vw - 40px); background:white; border-radius:12px; box-shadow:0 4px 20px rgba(0,0,0,0.3); overflow:hidden; z-index:100001;">
             <!-- Chat Header -->
-            <div class="bg-primary text-white p-2 d-flex justify-content-between align-items-center">
-                <span class="d-flex align-items-center small"><i class="fas fa-comments me-2"></i>Team Chat <span class="badge bg-success ms-2" id="onlineUsersCount" style="font-size:9px;">0</span></span>
+            <div class="p-2 d-flex justify-content-between align-items-center" style="background:rgba(99,102,241,.12)!important;border-bottom:1px solid rgba(0,0,0,.06)!important;">
+                <span class="d-flex align-items-center small" style="color:#1a1a1a!important;font-weight:600;"><i class="fas fa-comments me-2" style="color:#4338ca!important;"></i>Team Chat <span class="badge bg-success ms-2" id="onlineUsersCount" style="font-size:9px;">0</span></span>
                 <div class="d-flex gap-1">
-                    <button class="btn btn-sm btn-light border-0" id="btnMinMax" onclick="toggleMinimizeChat()" title="Minimize">
+                    <button class="btn btn-sm border-0" id="btnMinMax" onclick="toggleMinimizeChat()" title="Minimize" style="color:#1a1a1a!important;background:transparent!important;">
                         <i class="fas fa-minus" id="chatMinIcon"></i>
                     </button>
-                    <button class="btn btn-sm btn-light border-0" onclick="closeChatWidget()" title="Close">
+                    <button class="btn btn-sm border-0" onclick="closeChatWidget()" title="Close" style="color:#1a1a1a!important;background:transparent!important;">
                         <i class="fas fa-times"></i>
                     </button>
                 </div>
@@ -286,7 +183,7 @@
                         <button class="btn btn-primary" onclick="sendChatMessage()"><i class="fas fa-paper-plane"></i></button>
                     </div>
                     <input type="file" id="chatFileInput" style="display:none" onchange="uploadChatFile(this)">
-                    <button class="btn btn-sm btn-outline-secondary mt-1" onclick="document.getElementById('chatFileInput').click()">
+                    <button class="btn btn-sm mt-1" onclick="document.getElementById('chatFileInput').click()" style="color:#1a1a1a!important;border:1px solid rgba(0,0,0,.15)!important;background:transparent!important;">
                         <i class="fas fa-paperclip me-1"></i> Attach File
                     </button>
                 </div>
@@ -305,29 +202,133 @@
     <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/site.js?v=20260424b" asp-append-version="true"></script>
     <script>
         // Base URL for all AJAX/fetch calls (handles /frontofficeerp sub-app path)
         window.baseUrl = '@Url.Content("~/")';
         if (window.baseUrl.endsWith('/')) window.baseUrl = window.baseUrl.slice(0, -1);
+        window.loginUserName = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Context.Session.GetString("EmployeeName") ?? Context.Session.GetString("Username") ?? ""));
+        window.loginIsAdmin = @(isAdmin ? "true" : "false");
     </script>
+
+    <!-- 3D Background CSS -->
+    <style>
+        .dash-3d-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;transition:transform .3s ease-out}
+        .dash-bg-layer{position:absolute;inset:0}
+        .dash-bg-mesh{background:linear-gradient(135deg,#0f0c29,#1a1a3e,#24243e,#0f2027);background-size:400% 400%;animation:meshFlow 20s ease infinite}
+        @@keyframes meshFlow{0%{background-position:0% 50%}25%{background-position:100% 0%}50%{background-position:100% 100%}75%{background-position:0% 100%}100%{background-position:0% 50%}}
+        .dash-bg-orb{width:var(--size);height:var(--size);left:var(--ox);top:var(--oy);border-radius:50%;background:radial-gradient(circle at 30% 30%,var(--c1),var(--c2),transparent 70%);filter:blur(60px);animation:orbFloat var(--dur) ease-in-out infinite;animation-delay:var(--delay);transition:margin .4s ease-out;will-change:transform}
+        @@keyframes orbFloat{0%,100%{transform:translate(0,0) scale(1) rotate(0deg)}25%{transform:translate(40px,-30px) scale(1.1) rotate(5deg)}50%{transform:translate(-20px,40px) scale(.95) rotate(-3deg)}75%{transform:translate(30px,20px) scale(1.05) rotate(4deg)}}
+        .dash-bg-particles{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+        .dash-bg-vignette{background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.4) 100%)}
+        #page-content-wrapper{background:transparent!important}
+        #page-content-wrapper>.container-fluid{background:transparent!important}
+        footer{background:rgba(15,23,42,.9)!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+        .navbar{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom-color:rgba(255,255,255,.2)!important}
+        /* Glassmorphism for content cards - WHITE BG + DARK TEXT */
+        .card,.dash-mini-card{background:rgba(255,255,255,.92)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-color:rgba(0,0,0,.08)!important;box-shadow:0 8px 32px rgba(0,0,0,.08)!important}
+        .table{--bs-table-bg:transparent;color:#1e293b}
+        .table thead th{background:#1e293b!important;color:#f8fafc!important;border-color:rgba(0,0,0,.08)!important}
+        .table tbody td{color:#1e293b;border-color:rgba(0,0,0,.06)!important}
+        .table-hover tbody tr:hover{background:rgba(99,102,241,.06)!important}
+        .modal-content{background:#fff!important;border:1px solid rgba(0,0,0,.1);color:#1e293b}
+        .modal-header{border-color:rgba(0,0,0,.08)!important}
+        .modal-footer{border-color:rgba(0,0,0,.06)!important}
+        .modal-title{color:#0f172a!important}
+        .btn-close-white{filter:none!important}
+        .form-control,.form-select{background:#fff!important;border-color:rgba(0,0,0,.15)!important;color:#1e293b!important}
+        .form-control::placeholder{color:#94a3b8!important}
+        .form-control:focus,.form-select:focus{border-color:#6366f1!important;box-shadow:0 0 0 3px rgba(99,102,241,.15)!important}
+        .form-check-input{background-color:#fff;border-color:rgba(0,0,0,.2)}
+        .form-check-input:checked{background-color:#6366f1;border-color:#6366f1}
+        .form-label{color:#374151!important;font-weight:600}
+        .btn-primary{background:linear-gradient(135deg,#6366f1,#8b5cf6)!important;border:none!important;box-shadow:0 4px 12px rgba(99,102,241,.3)!important;color:#fff!important}
+        .btn-primary:hover{background:linear-gradient(135deg,#4f46e5,#7c3aed)!important;color:#fff!important}
+        .btn-outline-primary{color:#4f46e5!important;border-color:rgba(99,102,241,.4)!important}
+        .btn-outline-primary:hover{background:rgba(99,102,241,.08)!important;border-color:#6366f1!important;color:#4f46e5!important}
+        .btn-outline-danger{color:#dc2626!important;border-color:rgba(220,38,38,.3)!important}
+        .btn-outline-danger:hover{background:rgba(220,38,38,.08)!important;border-color:#dc2626!important;color:#dc2626!important}
+        .btn-outline-success{color:#16a34a!important;border-color:rgba(22,163,74,.3)!important}
+        .btn-outline-success:hover{background:rgba(22,163,74,.08)!important;border-color:#16a34a!important;color:#16a34a!important}
+        .btn-outline-warning{color:#d97706!important;border-color:rgba(217,119,6,.3)!important}
+        .btn-outline-warning:hover{background:rgba(217,119,6,.08)!important;border-color:#d97706!important;color:#d97706!important}
+        .btn-secondary{background:#f1f5f9!important;border-color:rgba(0,0,0,.1)!important;color:#374151!important}
+        .btn-secondary:hover{background:#e2e8f0!important;color:#1e293b!important}
+        .btn-outline-secondary{color:#64748b!important;border-color:rgba(100,116,139,.3)!important}
+        .btn-outline-secondary:hover{background:#f1f5f9!important;color:#374151!important}
+        .btn-light{background:#f8fafc!important;border-color:rgba(0,0,0,.08)!important;color:#1e293b!important}
+        .btn-light:hover{background:#e2e8f0!important}
+        .alert{border:none!important}
+        .alert-success{background:rgba(34,197,94,.1)!important;color:#166534!important}
+        .alert-danger{background:rgba(239,68,68,.1)!important;color:#991b1b!important}
+        .alert-warning{background:rgba(245,158,11,.1)!important;color:#92400e!important}
+        .alert-info{background:rgba(59,130,246,.1)!important;color:#1e40af!important}
+        .badge.bg-success,.badge.badge-success{background:rgba(34,197,94,.18)!important;color:#1a1a1a!important;font-weight:700}
+        .badge.bg-secondary,.badge.badge-secondary{background:rgba(100,116,139,.18)!important;color:#1a1a1a!important;font-weight:700}
+        .badge.bg-warning,.badge.badge-warning{background:rgba(245,158,11,.2)!important;color:#1a1a1a!important;font-weight:700}
+        .badge.bg-info,.badge.badge-info{background:rgba(6,182,212,.18)!important;color:#1a1a1a!important;font-weight:700}
+        .badge.bg-danger,.badge.badge-danger{background:rgba(239,68,68,.18)!important;color:#1a1a1a!important;font-weight:700}
+        .badge.bg-primary,.badge.badge-primary{background:rgba(99,102,241,.18)!important;color:#1a1a1a!important;font-weight:700}
+        h3,.h3,h4,h5,h6{color:#0f172a!important}
+        .small,.text-muted{color:#64748b!important}
+        .fw-bold{color:#1e293b!important}
+        .shadow-sm{box-shadow:0 4px 16px rgba(0,0,0,.08)!important}
+        /* Navbar */
+        .navbar .navbar-brand{color:#4338ca!important;font-weight:700}
+        .navbar .text-muted{color:#64748b!important}
+        .navbar .badge{color:#fff!important}
+        .navbar .btn-outline-danger{color:#dc2626!important;border-color:rgba(220,38,38,.3)!important}
+        .navbar .btn-outline-danger:hover{background:rgba(220,38,38,.08)!important;color:#dc2626!important}
+        /* Chat box glassmorphism - LIGHT theme with DARK text */
+        #chatBox{background:rgba(255,255,255,.94)!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(0,0,0,.08)!important;box-shadow:0 8px 32px rgba(0,0,0,.15)!important}
+        #chatMessages{background:rgba(248,250,252,.95)!important;color:#1a1a1a!important}
+        #chatMessages *{color:#1a1a1a!important}
+        #chatMessages .chat-msg-sender{color:#4338ca!important;font-weight:600!important}
+        #chatMessages .chat-msg-time{color:#64748b!important}
+        #onlineUsersList{background:rgba(241,245,249,.95)!important}
+        #onlineUsersList *{color:#1a1a1a!important}
+        #chatInput{background:#fff!important;border-color:rgba(0,0,0,.15)!important;color:#1a1a1a!important}
+        #chatInput::placeholder{color:#94a3b8!important}
+        #chatPrivateTarget{background:rgba(241,245,249,.95)!important;color:#1a1a1a!important}
+        #chatPrivateTarget *{color:#1a1a1a!important}
+        /* Chat PAGE (full page) - dark text on light bg, white text on dark bg */
+        #chatMessagesArea{background:#f8f9fa!important;color:#1a1a1a!important}
+        #chatMessagesArea .d-flex:not(.justify-content-end) *{color:#1a1a1a!important}
+        #chatMessagesArea .d-flex:not(.justify-content-end) .text-muted{color:#64748b!important}
+        #chatMessagesArea .d-flex:not(.justify-content-end) .text-success{color:#16a34a!important}
+        #chatMessagesArea .d-flex:not(.justify-content-end) a{color:#4338ca!important}
+        /* Sent messages (own) - white text on dark bg */
+        #chatMessagesArea .d-flex.justify-content-end .card{color:#fff!important;background:linear-gradient(135deg,#6366f1,#8b5cf6)!important}
+        #chatMessagesArea .d-flex.justify-content-end .card *{color:#fff!important}
+        #chatMessagesArea .d-flex.justify-content-end .card .text-white-50{color:rgba(255,255,255,.55)!important}
+        #chatMessagesArea .d-flex.justify-content-end .card a{color:#c7d2fe!important}
+        #chatMessagesArea .d-flex.justify-content-end .card .card-footer{color:rgba(255,255,255,.6)!important}
+        /* Unread separator */
+        #chatMessagesArea .chat-unread-separator-text{color:#1a1a1a!important}
+        #chatMessagesArea .d-flex:not(.justify-content-end) .card-footer{color:#64748b!important}
+        #chatOnlineUsers{background:#fff!important}
+        #chatOnlineUsers *{color:#1a1a1a!important}
+        #chatOnlineUsers .text-success{color:#16a34a!important}
+        #chatOnlineUsers .text-muted{color:#64748b!important}
+        .card-header.bg-dark{background:rgba(30,41,59,.92)!important;color:#f8fafc!important;backdrop-filter:blur(8px)}
+        .card-header.bg-primary{background:rgba(99,102,241,.92)!important;color:#fff!important;backdrop-filter:blur(8px)}
+        /* PWA install banner */
+        .pwa-install-banner{background:rgba(15,23,42,.9)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(99,102,241,.2)}
+        /* Footer text */
+        footer .text-light{color:#94a3b8!important}
+        footer .text-primary{color:#6366f1!important}
+        /* Task notification toast */
+        .task-toast{display:flex;align-items:center;gap:12px;padding:14px 16px;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.15);border-left:4px solid #6366f1;transform:translateX(120%);transition:transform .3s ease;pointer-events:auto;margin-bottom:8px}
+        .task-toast-show{transform:translateX(0)}
+        .task-toast-icon{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem;flex-shrink:0}
+        .task-toast-body{flex:1;min-width:0}
+        .task-toast-title{font-size:.82rem;font-weight:700;color:#1a1a1a;margin-bottom:2px}
+        .task-toast-msg{font-size:.78rem;color:#475569;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .task-toast-close{background:none;border:none;color:#94a3b8;cursor:pointer;padding:4px;font-size:.85rem;flex-shrink:0}
+        .task-toast-close:hover{color:#dc2626}
+    </style>
+
     <script>
-        // ===================== SIDEBAR TOGGLE =====================
-        function toggleSidebar() {
-            var sidebar = document.getElementById('sidebar-wrapper');
-            var overlay = document.getElementById('sidebar-overlay');
-            sidebar.classList.toggle('sidebar-open');
-            overlay.classList.toggle('sidebar-overlay-visible');
-            document.body.classList.toggle('sidebar-active');
-        }
-
-        // Close sidebar on nav link click (mobile)
-        document.querySelectorAll('#sidebar-wrapper .list-group-item').forEach(function(link) {
-            link.addEventListener('click', function() {
-                if (window.innerWidth < 992) toggleSidebar();
-            });
-        });
-
         // ===================== MOBILE BOTTOM NAV - Active State =====================
         (function() {
             var path = window.location.pathname.toLowerCase();
@@ -337,14 +338,17 @@
                     item.classList.add('mobile-nav-active');
                 }
             });
-            // Also update sidebar active
-            document.querySelectorAll('#sidebar-wrapper .list-group-item').forEach(function(item) {
-                var href = (item.getAttribute('href') || '').toLowerCase();
-                if (href && path.startsWith(href) && href !== '/frontofficeerp/') {
-                    item.style.borderLeft = '3px solid #0d6efd';
-                    item.style.background = '#343a40';
-                }
-            });
+        })();
+
+        // ===================== HIDE BACK BUTTON ON DASHBOARD =====================
+        (function() {
+            var path = window.location.pathname.toLowerCase();
+            var isDash = path.endsWith('/dashboard') || path.endsWith('/dashboard/index');
+            var backBtn = document.getElementById('btn-back-dash');
+            if (isDash && backBtn) {
+                backBtn.style.visibility = 'hidden';
+                backBtn.style.pointerEvents = 'none';
+            }
         })();
 
         // Sync mobile chat badge with sidebar badge
@@ -361,6 +365,58 @@
             }
         }
         setInterval(updateMobileChatBadge, 2000);
+
+
+
+        // ===================== PARTICLE CANVAS =====================
+        (function(){
+            var canvas = document.getElementById('dashParticles');
+            if (!canvas) return;
+            var ctx = canvas.getContext('2d');
+            var particles = [];
+            var count = 50;
+            var colors = ['99,102,241','14,165,233','236,72,153','34,197,94','245,158,11','139,92,246'];
+            function resize() { var bg = document.getElementById('dashBg'); canvas.width = bg.offsetWidth; canvas.height = bg.offsetHeight; }
+            resize();
+            window.addEventListener('resize', resize);
+            for (var i = 0; i < count; i++) {
+                particles.push({ x:Math.random()*canvas.width, y:Math.random()*canvas.height, vx:(Math.random()-.5)*.4, vy:(Math.random()-.5)*.4-.2, size:Math.random()*2.5+.5, alpha:Math.random()*.5+.1, pulse:Math.random()*Math.PI*2, ps:Math.random()*.02+.005, color:colors[Math.floor(Math.random()*6)] });
+            }
+            function draw() {
+                ctx.clearRect(0,0,canvas.width,canvas.height);
+                for (var i = 0; i < particles.length; i++) {
+                    var p = particles[i];
+                    p.x += p.vx; p.y += p.vy; p.pulse += p.ps;
+                    var a = p.alpha * (.6 + .4 * Math.sin(p.pulse));
+                    var s = p.size * (.8 + .3 * Math.sin(p.pulse));
+                    if (p.x < -10) p.x = canvas.width + 10;
+                    if (p.x > canvas.width + 10) p.x = -10;
+                    if (p.y < -10) p.y = canvas.height + 10;
+                    if (p.y > canvas.height + 10) p.y = -10;
+                    ctx.beginPath(); ctx.arc(p.x,p.y,s,0,Math.PI*2); ctx.fillStyle='rgba('+p.color+','+a+')'; ctx.fill();
+                    ctx.beginPath(); ctx.arc(p.x,p.y,s*3,0,Math.PI*2); ctx.fillStyle='rgba('+p.color+','+(a*.15)+')'; ctx.fill();
+                    for (var j = i+1; j < particles.length; j++) {
+                        var p2 = particles[j]; var dx = p.x-p2.x; var dy = p.y-p2.y; var dist = Math.sqrt(dx*dx+dy*dy);
+                        if (dist < 120) { ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p2.x,p2.y); ctx.strokeStyle='rgba('+p.color+','+(0.08*(1-dist/120))+')'; ctx.lineWidth=.5; ctx.stroke(); }
+                    }
+                }
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+
+        // ===================== MOUSE PARALLAX =====================
+        (function(){
+            var bg = document.getElementById('dashBg');
+            if (!bg) return;
+            document.addEventListener('mousemove', function(e) {
+                var cx = (e.clientX / window.innerWidth - 0.5) * 2;
+                var cy = (e.clientY / window.innerHeight - 0.5) * 2;
+                bg.style.transform = 'translate(' + (cx*15) + 'px,' + (cy*15) + 'px) scale(1.05)';
+                var orbs = bg.querySelectorAll('.dash-bg-orb');
+                orbs.forEach(function(orb,i) { var f = (i+1)*5; orb.style.marginLeft = (cx*f)+'px'; orb.style.marginTop = (cy*f)+'px'; });
+            });
+        })();
 
         // ===================== PWA INSTALL =====================
         var deferredPrompt = null;
@@ -400,88 +456,114 @@
             deferredPrompt = null;
         });
 
-        // ===================== SERVICE WORKER REGISTRATION =====================
+        // ===================== SERVICE WORKER =====================
+        // IMPORTANT: First unregister any stale service worker, then register fresh one
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
-                navigator.serviceWorker.register(window.baseUrl + '/sw.js')
-                    .then(function(registration) {
-                        console.log('SW registered:', registration.scope);
-                        registration.addEventListener('updatefound', function() {
-                            var newWorker = registration.installing;
-                            newWorker.addEventListener('statechange', function() {
-                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                    // New update available
-                                    console.log('New SW update available');
-                                }
-                            });
+                // Unregister ALL existing service workers first (fixes stale SW caching issues)
+                navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                    registrations.forEach(function(reg) {
+                        reg.unregister().then(function() {
+                            console.log('Unregistered stale SW:', reg.scope);
                         });
-                    })
-                    .catch(function(error) {
-                        console.log('SW registration failed:', error);
                     });
+                });
             });
         }
 
-        // ===================== CHAT WIDGET STATE MACHINE =====================
-        let chatState = 'closed';
-        let unreadCount = 0;
-
-        function setChatState(newState) {
-            chatState = newState;
-            const box = document.getElementById('chatBox');
-            const body = document.getElementById('chatBody');
-            const icon = document.getElementById('chatMinIcon');
-            const btnIcon = document.getElementById('chatBtnIcon');
-            const badge = document.getElementById('chatBadge');
-            const notifDot = document.getElementById('chatNotifDot');
-
-            box.classList.remove('chat-state-closed', 'chat-state-open', 'chat-state-minimized');
-            body.classList.remove('chat-body-visible', 'chat-body-hidden');
-
-            switch (newState) {
-                case 'closed':
-                    box.classList.add('chat-state-closed');
-                    btnIcon.className = 'fas fa-comments';
-                    break;
-                case 'open':
-                    box.classList.add('chat-state-open');
-                    body.classList.add('chat-body-visible');
-                    icon.className = 'fas fa-minus';
-                    document.getElementById('btnMinMax').title = 'Minimize';
-                    btnIcon.className = 'fas fa-comments';
-                    unreadCount = 0;
-                    badge.style.display = 'none';
-                    notifDot.style.display = 'none';
-                    const msgs = document.getElementById('chatMessages');
-                    if (msgs) msgs.scrollTop = msgs.scrollHeight;
-                    break;
-                case 'minimized':
-                    box.classList.add('chat-state-minimized');
-                    body.classList.add('chat-body-hidden');
-                    icon.className = 'fas fa-expand';
-                    document.getElementById('btnMinMax').title = 'Maximize';
-                    break;
+        // ===================== BROWSER NOTIFICATIONS =====================
+        // Request notification permission on first visit
+        (function requestNotifPermission() {
+            if (!('Notification' in window)) return;
+            if (Notification.permission === 'default') {
+                // Wait 3 seconds after page load, then ask politely
+                setTimeout(function() {
+                    Notification.requestPermission();
+                }, 3000);
             }
+        })();
+
+        // Show a browser notification + in-app toast
+        function showBrowserNotification(title, body, icon, onClickUrl) {
+            // 1. Browser notification (works even when tab is in background)
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    var notif = new Notification(title, {
+                        body: body,
+                        icon: icon || window.baseUrl + '/icons/icon-192x192.png',
+                        badge: window.baseUrl + '/icons/icon-72x72.png',
+                        tag: 'foerp-task-' + Date.now(), // prevent duplicates
+                        requireInteraction: false,
+                        silent: false
+                    });
+                    notif.onclick = function() {
+                        window.focus();
+                        if (onClickUrl) window.location.href = onClickUrl;
+                        notif.close();
+                    };
+                    // Auto close after 8 seconds
+                    setTimeout(function() { notif.close(); }, 8000);
+                } catch(e) { console.log('Notification error:', e); }
+            }
+
+            // 2. In-app toast notification (visible when tab is active)
+            showTaskToast(title, body, onClickUrl);
         }
 
-        function openChatWidget() {
-            if (chatState === 'minimized') setChatState('open');
-            else if (chatState === 'closed') setChatState('open');
+        // In-app toast popup for task notifications
+        function showTaskToast(title, body, onClickUrl) {
+            var container = document.getElementById('chat-toast-container');
+            if (!container) return;
+
+            var toast = document.createElement('div');
+            toast.className = 'task-toast';
+            toast.innerHTML =
+                '<div class="task-toast-icon"><i class="fas fa-clipboard-check"></i></div>' +
+                '<div class="task-toast-body">' +
+                    '<div class="task-toast-title">' + title + '</div>' +
+                    '<div class="task-toast-msg">' + body + '</div>' +
+                '</div>' +
+                '<button class="task-toast-close" onclick="this.parentElement.remove()"><i class="fas fa-times"></i></button>';
+
+            if (onClickUrl) {
+                toast.style.cursor = 'pointer';
+                toast.onclick = function(e) {
+                    if (e.target.closest('.task-toast-close')) return;
+                    window.location.href = onClickUrl;
+                };
+            }
+
+            container.appendChild(toast);
+            // Animate in
+            setTimeout(function() { toast.classList.add('task-toast-show'); }, 10);
+            // Auto remove after 6 seconds
+            setTimeout(function() {
+                toast.classList.remove('task-toast-show');
+                setTimeout(function() { toast.remove(); }, 300);
+            }, 6000);
         }
 
-        function closeChatWidget() { setChatState('closed'); }
-        function toggleMinimizeChat() {
-            if (chatState === 'open') setChatState('minimized');
-            else if (chatState === 'minimized') setChatState('open');
-        }
-        function maximizeChatWidget() { setChatState('open'); }
+        // Task notification handlers are now in site.js (uses the main chatConnection)
+        // SignalR task notifications: ReceiveTaskNotification handler added in site.js startChat()
 
-        function incrementUnread() {
-            unreadCount++;
-            const badge = document.getElementById('chatBadge');
-            const notifDot = document.getElementById('chatNotifDot');
-            if (chatState === 'closed') { badge.textContent = unreadCount; badge.style.display = 'block'; }
-            if (chatState === 'minimized') { badge.textContent = unreadCount; badge.style.display = 'block'; notifDot.style.display = 'block'; }
+        // Simple notification beep sound (no external file needed)
+        function playNotifSound() {
+            try {
+                var ctx = new (window.AudioContext || window.webkitAudioContext)();
+                // Play two quick tones
+                [0, 150].forEach(function(delay) {
+                    var osc = ctx.createOscillator();
+                    var gain = ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.value = delay === 0 ? 880 : 1100;
+                    gain.gain.value = 0.1;
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay/1000 + 0.3);
+                    osc.start(ctx.currentTime + delay/1000);
+                    osc.stop(ctx.currentTime + delay/1000 + 0.3);
+                });
+            } catch(e) {}
         }
     </script>
     @await RenderSectionAsync("Scripts", required: false)

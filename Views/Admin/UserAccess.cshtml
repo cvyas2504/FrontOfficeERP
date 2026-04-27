@@ -1,7 +1,7 @@
 @{
     ViewData["Title"] = "User Access Control";
     Layout = "~/Views/Shared/_Layout.cshtml";
-    var allUsers = ViewBag.AllUsers as System.Collections.Generic.List<dynamic>;
+    var allUsers = ViewBag.AllUsers as System.Collections.IEnumerable;
 }
 
 <div class="container-fluid mt-4">

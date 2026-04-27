@@ -1,3 +1,4 @@
+using FrontOfficeERP.Filters;
 using Microsoft.AspNetCore.Server.IISIntegration;
 using FrontOfficeERP.Data;
 using FrontOfficeERP.Hubs;
@@ -16,12 +17,12 @@ builder.Services.AddControllersWithViews()
     });
 
 // ============================================================
-// HARDCODED CONNECTION STRING — bypasses all config overrides
-// runasp.net sometimes injects a broken connection string that
-// overrides appsettings.json. This ensures we always use the
-// correct connection string.
+// Connection String — loaded from appsettings.json or environment variable
+// Fallback only used if both are missing (for local development)
 // ============================================================
-var connString = "Server=tcp:db47675.public.databaseasp.net,1433;Database=db47675;User Id=db47675;Password=T!t6+9DdZs7_;Encrypt=True;TrustServerCertificate=True;Connect Timeout=30;";
+var connString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+    ?? "Server=localhost;Database=FrontOfficeERP;Trusted_Connection=True;TrustServerCertificate=True;";
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connString, sqlOptions =>
@@ -35,13 +36,14 @@ builder.Services.AddAuthentication(IISDefaults.AuthenticationScheme);
 // HttpContextAccessor for session/auth services
 builder.Services.AddHttpContextAccessor();
 
-// Session
+// Session with sliding expiration
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromHours(8);
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
 });
 
 // SignalR for Live Chat
@@ -51,13 +53,117 @@ builder.Services.AddSignalR();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<DutyRosterService>();
 builder.Services.AddScoped<ChatService>();
-
+builder.Services.AddScoped<ActivityLoggingService>();
+builder.Services.AddTransient<WordDocumentService>();
+builder.Services.AddScoped<UserActivityService>();
+builder.Services.AddScoped<LiveScreenService>();
+builder.Services.AddScoped<TaskNotificationService>();  
+// Register activity logging filter globally
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<ActivityLogActionFilter>();
+});
 var app = builder.Build();
 
 // ============================================================
 // DIAGNOSTIC HEALTH CHECK ENDPOINT
 // Visit /health in browser to test DB connection
+// NOTE: No connection string info is exposed
 // ============================================================
+// ============================================================
+// DIAGNOSTIC ENDPOINT — visit /diag to see actual error details
+// ============================================================
+app.MapGet("/diag", (IConfiguration config) =>
+{
+    var connStr = config.GetConnectionString("DefaultConnection")
+        ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+        ?? "(none)";
+    // Show sanitized connection info (hide password if present)
+    var sanitized = connStr;
+    if (sanitized.Contains("Password=", StringComparison.OrdinalIgnoreCase))
+    {
+        var parts = sanitized.Split(';');
+        sanitized = string.Join(";", parts.Where(p =>
+            !p.StartsWith("Password=", StringComparison.OrdinalIgnoreCase)));
+        sanitized += ";Password=***";
+    }
+    return Results.Ok(new {
+        db = "connection_test",
+        connectionString = sanitized,
+        sqlServerTest = TestSqlServerConnection(connStr),
+        hint = "If sqlServerTest shows ERROR, SQL Server is not installed or not reachable. Install SQL Server Express or update the connection string in appsettings.json"
+    });
+});
+
+app.MapGet("/diag/tables", async (ApplicationDbContext db) =>
+{
+    var results = new List<object>();
+    try { var c = await db.Users.CountAsync(); results.Add(new { table = "Users", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "Users", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.Employees.CountAsync(); results.Add(new { table = "Employees", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "Employees", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.TaskMasters.CountAsync(); results.Add(new { table = "TaskMasters", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "TaskMasters", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.TaskAssignments.CountAsync(); results.Add(new { table = "TaskAssignments", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "TaskAssignments", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.ChatMessages.CountAsync(); results.Add(new { table = "ChatMessages", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "ChatMessages", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.CashReports.CountAsync(); results.Add(new { table = "CashReports", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "CashReports", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.DutyShifts.CountAsync(); results.Add(new { table = "DutyShifts", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "DutyShifts", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.CompanyMasters.CountAsync(); results.Add(new { table = "CompanyMasters", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "CompanyMasters", status = "ERROR", error = ex.GetBaseException().Message }); }
+    try { var c = await db.UserModuleAccesses.CountAsync(); results.Add(new { table = "UserModuleAccesses", status = "OK", count = c }); }
+    catch (Exception ex) { results.Add(new { table = "UserModuleAccesses", status = "ERROR", error = ex.GetBaseException().Message }); }
+    return Results.Ok(new { db = "connected", tables = results });
+});
+
+app.MapGet("/diag/createdb", (IConfiguration config) =>
+{
+    var connStr = config.GetConnectionString("DefaultConnection")
+        ?? Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+        ?? "";
+    try
+    {
+        // Extract server name from connection string and connect to master to create DB
+        var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connStr);
+        var initialCatalog = builder.InitialCatalog;
+        builder.InitialCatalog = "master";
+
+        using var conn = new Microsoft.Data.SqlClient.SqlConnection(builder.ConnectionString);
+        conn.Open();
+
+        using var cmd = new Microsoft.Data.SqlClient.SqlCommand(
+            $"IF NOT EXISTS (SELECT name FROM sys.databases WHERE name = N'{initialCatalog}') " +
+            $"CREATE DATABASE [{initialCatalog}]", conn);
+        cmd.CommandTimeout = 60;
+        cmd.ExecuteNonQuery();
+
+        return Results.Ok(new { status = "OK", message = $"Database '{initialCatalog}' created successfully!" });
+    }
+    catch (Exception ex)
+    {
+        return Results.Ok(new { status = "ERROR", message = $"Failed to create database: {ex.GetBaseException().Message}", hint = "Make sure SQL Server is installed and running. For LocalDB, use: Server=(localdb)\\mssqllocaldb" });
+    }
+});
+
+static object TestSqlServerConnection(string connStr)
+{
+    try
+    {
+        using var conn = new Microsoft.Data.SqlClient.SqlConnection(connStr);
+        conn.Open();
+        using var cmd = new Microsoft.Data.SqlClient.SqlCommand("SELECT @@VERSION", conn);
+        var version = cmd.ExecuteScalar()?.ToString() ?? "";
+        return new { status = "OK", sqlVersion = version.Substring(0, Math.Min(80, version.Length)) };
+    }
+    catch (Exception ex)
+    {
+        return new { status = "ERROR", error = ex.GetBaseException().Message };
+    }
+}
+
 app.MapGet("/health", async (ApplicationDbContext db) =>
 {
     try
@@ -67,8 +173,7 @@ app.MapGet("/health", async (ApplicationDbContext db) =>
         return Results.Ok(new {
             status = "OK",
             message = "Database connected successfully",
-            connectionTest = $"Found {userCount} users, {reportCount} cash reports",
-            connectionString = connString.Substring(0, 60) + "..."
+            connectionTest = $"Found {userCount} users, {reportCount} cash reports"
         });
     }
     catch (Exception ex)
@@ -189,9 +294,21 @@ using (var scope = app.Services.CreateScope())
 
         // 16. CompanyMasters
         if (!TableExists("CompanyMasters"))
-        { RunSql("CREATE TABLE [dbo].[CompanyMasters](Id INT IDENTITY(1,1) PRIMARY KEY,CompanyName NVARCHAR(200) NOT NULL,ContactPerson NVARCHAR(200) NULL,PhoneNumber NVARCHAR(50) NULL,Email NVARCHAR(200) NULL,Address NVARCHAR(500) NULL,IsActive BIT NOT NULL DEFAULT 1,CreatedBy NVARCHAR(100) NULL,CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),UpdatedAt DATETIME2 NULL,CONSTRAINT UQ_CompanyMasters_Name UNIQUE(CompanyName));", "Create CompanyMasters"); }
+        { RunSql("CREATE TABLE [dbo].[CompanyMasters](Id INT IDENTITY(1,1) PRIMARY KEY,CompanyName NVARCHAR(200) NOT NULL,ContactPerson NVARCHAR(200) NULL,PhoneNumber NVARCHAR(50) NULL,Email NVARCHAR(200) NULL,Address NVARCHAR(500) NULL,IsActive BIT NOT NULL DEFAULT 1,CreatedBy NVARCHAR(100) NULL,CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),UpdatedAt DATETIME2 NULL,SortOrder INT NOT NULL DEFAULT 0,CONSTRAINT UQ_CompanyMasters_Name UNIQUE(CompanyName));", "Create CompanyMasters"); }
 
-        // 17. Add calculated columns to CashReports (all at once if missing)
+        // 16b. Add SortOrder column if missing (table existed before SortOrder was added)
+        if (TableExists("CompanyMasters") && !ColumnExists("CompanyMasters", "SortOrder"))
+        { RunSql("ALTER TABLE [dbo].[CompanyMasters] ADD [SortOrder] INT NOT NULL DEFAULT 0", "Add SortOrder to CompanyMasters"); }
+
+        // 17. TaskMasters table
+        if (!TableExists("TaskMasters"))
+        { RunSql("CREATE TABLE [dbo].[TaskMasters](Id INT IDENTITY(1,1) PRIMARY KEY,TaskName NVARCHAR(200) NOT NULL,Description NVARCHAR(2000) NOT NULL DEFAULT '',Category NVARCHAR(100) NULL,Priority INT NOT NULL DEFAULT 1,IsActive BIT NOT NULL DEFAULT 1,CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE());CREATE INDEX IX_TaskMasters_IsActive ON [dbo].[TaskMasters](IsActive);", "Create TaskMasters"); }
+
+        // 18. TaskAssignments table
+        if (!TableExists("TaskAssignments"))
+        { RunSql("CREATE TABLE [dbo].[TaskAssignments](Id INT IDENTITY(1,1) PRIMARY KEY,TaskMasterId INT NOT NULL,EmployeeId INT NOT NULL,AssignedBy INT NULL,AssignedDate DATETIME2 NOT NULL DEFAULT GETDATE(),DueDate DATETIME2 NULL,Progress INT NOT NULL DEFAULT 0,Status NVARCHAR(50) NOT NULL DEFAULT 'Pending',Remarks NVARCHAR(500) NULL,CreatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),UpdatedAt DATETIME2 NOT NULL DEFAULT GETDATE(),CONSTRAINT FK_TA_TaskMaster FOREIGN KEY(TaskMasterId) REFERENCES [dbo].[TaskMasters](Id) ON DELETE CASCADE,CONSTRAINT FK_TA_Employee FOREIGN KEY(EmployeeId) REFERENCES [dbo].[Employees](Id) ON DELETE CASCADE,CONSTRAINT FK_TA_AssignedBy FOREIGN KEY(AssignedBy) REFERENCES [dbo].[Users](Id) ON DELETE SET NULL);CREATE INDEX IX_TaskAssignments_EmployeeId ON [dbo].[TaskAssignments](EmployeeId);CREATE INDEX IX_TaskAssignments_Status ON [dbo].[TaskAssignments](Status);CREATE INDEX IX_TaskAssignments_CreatedAt ON [dbo].[TaskAssignments](CreatedAt);", "Create TaskAssignments"); }
+
+        // 19. Add calculated columns to CashReports (all at once if missing)
         if (TableExists("CashReports"))
         {
             var newCols = new[] {
@@ -215,6 +332,39 @@ using (var scope = app.Services.CreateScope())
             }
         }
 
+        // 20. UserActivityLogs table
+        if (!TableExists("UserActivityLogs"))
+        { RunSql("CREATE TABLE [dbo].[UserActivityLogs](Id INT IDENTITY(1,1) PRIMARY KEY,UserId INT NOT NULL,Username NVARCHAR(100) NOT NULL DEFAULT '',EmployeeName NVARCHAR(100) NOT NULL DEFAULT '',Controller NVARCHAR(100) NOT NULL DEFAULT '',Action NVARCHAR(100) NOT NULL DEFAULT '',PageUrl NVARCHAR(500) NOT NULL DEFAULT '',HttpMethod NVARCHAR(50) NOT NULL DEFAULT 'GET',IpAddress NVARCHAR(50) NOT NULL DEFAULT '',UserAgent NVARCHAR(500) NULL,Browser NVARCHAR(100) NULL,OperatingSystem NVARCHAR(100) NULL,Device NVARCHAR(200) NULL,QueryString NVARCHAR(200) NULL,FormAction NVARCHAR(50) NULL,StatusCode INT NOT NULL DEFAULT 200,AccessedAt DATETIME2 NOT NULL DEFAULT GETDATE(),Duration INT NULL);CREATE INDEX IX_UserActivityLogs_UserId ON [dbo].[UserActivityLogs](UserId);CREATE INDEX IX_UserActivityLogs_AccessedAt ON [dbo].[UserActivityLogs](AccessedAt);CREATE INDEX IX_UserActivityLogs_Controller ON [dbo].[UserActivityLogs](Controller);CREATE INDEX IX_UserActivityLogs_IpAddress ON [dbo].[UserActivityLogs](IpAddress);CREATE INDEX IX_UserActivityLogs_Username ON [dbo].[UserActivityLogs](Username);", "Create UserActivityLogs"); }
+
+        // 20b. Fix UserActivityLogs column mismatch (old table may have CreatedAt instead of AccessedAt, or missing Id)
+        if (TableExists("UserActivityLogs"))
+        {
+            // If Id column is missing, the table schema is completely wrong — recreate it
+            if (!ColumnExists("UserActivityLogs", "Id"))
+            {
+                RunSql("DROP TABLE [dbo].[UserActivityLogs]", "Drop broken UserActivityLogs");
+                RunSql("CREATE TABLE [dbo].[UserActivityLogs](Id INT IDENTITY(1,1) PRIMARY KEY,UserId INT NOT NULL,Username NVARCHAR(100) NOT NULL DEFAULT '',EmployeeName NVARCHAR(100) NOT NULL DEFAULT '',Controller NVARCHAR(100) NOT NULL DEFAULT '',Action NVARCHAR(100) NOT NULL DEFAULT '',PageUrl NVARCHAR(500) NOT NULL DEFAULT '',HttpMethod NVARCHAR(50) NOT NULL DEFAULT 'GET',IpAddress NVARCHAR(50) NOT NULL DEFAULT '',UserAgent NVARCHAR(500) NULL,Browser NVARCHAR(100) NULL,OperatingSystem NVARCHAR(100) NULL,Device NVARCHAR(200) NULL,QueryString NVARCHAR(200) NULL,FormAction NVARCHAR(50) NULL,StatusCode INT NOT NULL DEFAULT 200,AccessedAt DATETIME2 NOT NULL DEFAULT GETDATE(),Duration INT NULL);CREATE INDEX IX_UserActivityLogs_UserId ON [dbo].[UserActivityLogs](UserId);CREATE INDEX IX_UserActivityLogs_AccessedAt ON [dbo].[UserActivityLogs](AccessedAt);CREATE INDEX IX_UserActivityLogs_Controller ON [dbo].[UserActivityLogs](Controller);CREATE INDEX IX_UserActivityLogs_IpAddress ON [dbo].[UserActivityLogs](IpAddress);CREATE INDEX IX_UserActivityLogs_Username ON [dbo].[UserActivityLogs](Username);", "Recreate UserActivityLogs with correct schema");
+            }
+            else if (!ColumnExists("UserActivityLogs", "AccessedAt"))
+            {
+                // Table has Id but missing AccessedAt — add it
+                if (ColumnExists("UserActivityLogs", "CreatedAt"))
+                {
+                    // Old column was named CreatedAt — add AccessedAt and copy data
+                    RunSql("ALTER TABLE [dbo].[UserActivityLogs] ADD [AccessedAt] DATETIME2 NULL", "Add AccessedAt column");
+                    RunSql("UPDATE [dbo].[UserActivityLogs] SET [AccessedAt] = [CreatedAt] WHERE [AccessedAt] IS NULL", "Copy CreatedAt to AccessedAt");
+                    RunSql("ALTER TABLE [dbo].[UserActivityLogs] ALTER COLUMN [AccessedAt] DATETIME2 NOT NULL", "Make AccessedAt NOT NULL");
+                    // Add index if missing
+                    RunSql("CREATE INDEX IX_UserActivityLogs_AccessedAt ON [dbo].[UserActivityLogs](AccessedAt)", "Add AccessedAt index");
+                }
+                else
+                {
+                    RunSql("ALTER TABLE [dbo].[UserActivityLogs] ADD [AccessedAt] DATETIME2 NOT NULL DEFAULT GETDATE()", "Add AccessedAt column with default");
+                    RunSql("CREATE INDEX IX_UserActivityLogs_AccessedAt ON [dbo].[UserActivityLogs](AccessedAt)", "Add AccessedAt index");
+                }
+            }
+        }
+
         Console.WriteLine("[Migration] All migrations completed successfully.");
     }
     catch (Exception ex)
@@ -225,9 +375,40 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Configure the HTTP request pipeline.
+app.UseExceptionHandler(appBuilder =>
+{
+    appBuilder.Run(async context =>
+    {
+        var exception = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
+        var errorMsg = exception?.GetBaseException().Message ?? "Unknown error";
+        var stackTrace = exception?.GetBaseException().StackTrace ?? "";
+
+        // Log to console
+        Console.Error.WriteLine($"[ERROR] {errorMsg}\n{stackTrace}");
+
+        // Write detailed error to response so user can see it
+        context.Response.StatusCode = 500;
+        context.Response.ContentType = "text/html; charset=utf-8";
+        await context.Response.WriteAsync($@"
+<html><head><style>
+body {{ font-family: 'Segoe UI', sans-serif; background: #1a1a2e; color: #eee; padding: 40px; }}
+.error-box {{ background: #16213e; border: 1px solid #e94560; border-radius: 12px; padding: 30px; max-width: 900px; margin: 0 auto; }}
+h2 {{ color: #e94560; margin-top: 0; }}
+p {{ font-size: 15px; line-height: 1.6; }}
+pre {{ background: #0f3460; padding: 15px; border-radius: 8px; overflow-x: auto; font-size: 13px; color: #a8d8ea; }}
+.hint {{ color: #ffc107; margin-top: 20px; font-size: 14px; }}
+</style></head><body>
+<div class='error-box'>
+<h2>Error Details</h2>
+<p><strong>Message:</strong> {System.Net.WebUtility.HtmlEncode(errorMsg)}</p>
+<p><strong>Type:</strong> {System.Net.WebUtility.HtmlEncode(exception?.GetBaseException().GetType().FullName ?? "")}</p>
+<pre>{System.Net.WebUtility.HtmlEncode(stackTrace)}</pre>
+<p class='hint'>Visit <a href='/diag' style='color:#ffc107'>/diag</a> to check database table status</p>
+</div></body></html>");
+    });
+});
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 

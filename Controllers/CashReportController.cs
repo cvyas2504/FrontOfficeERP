@@ -12,13 +12,6 @@ namespace FrontOfficeERP.Controllers
         private readonly ApplicationDbContext _context;
         private readonly AuthService _authService;
 
-        private static string ColLetter(int col)
-        {
-            string s = "";
-            while (col > 0) { col--; s = (char)('A' + col % 26) + s; col /= 26; }
-            return s;
-        }
-
         public CashReportController(ApplicationDbContext context, AuthService authService)
         {
             _context = context;
@@ -60,9 +53,7 @@ namespace FrontOfficeERP.Controllers
 
             // Load company list for Section E dropdown
             ViewBag.CompanyList = await _context.CompanyMasters
-                .Where(c => c.IsActive)
-                .OrderBy(c => c.SortOrder)
-                .ThenBy(c => c.CompanyName)
+                .OrderBy(c => c.CompanyName)
                 .Select(c => c.CompanyName)
                 .ToListAsync();
 
@@ -294,8 +285,7 @@ namespace FrontOfficeERP.Controllers
         public async Task<IActionResult> CompanyMaster()
         {
             var list = await _context.CompanyMasters
-                .OrderBy(c => c.SortOrder)
-                .ThenBy(c => c.CompanyName)
+                .OrderBy(c => c.CompanyName)
                 .ToListAsync();
             return View(list);
         }
@@ -317,12 +307,9 @@ namespace FrontOfficeERP.Controllers
                 return RedirectToAction("CompanyMaster");
             }
 
-            var maxSort = await _context.CompanyMasters.MaxAsync(c => (int?)c.SortOrder) ?? 0;
             _context.CompanyMasters.Add(new CompanyMaster
             {
                 CompanyName = CompanyName.Trim(),
-                IsActive = true,
-                SortOrder = maxSort + 1,
                 CreatedAt = DateTime.Now
             });
             await _context.SaveChangesAsync();
@@ -427,9 +414,7 @@ namespace FrontOfficeERP.Controllers
         public async Task<IActionResult> GetCompanyList()
         {
             var list = await _context.CompanyMasters
-                .Where(c => c.IsActive)
-                .OrderBy(c => c.SortOrder)
-                .ThenBy(c => c.CompanyName)
+                .OrderBy(c => c.CompanyName)
                 .Select(c => c.CompanyName)
                 .ToListAsync();
             return Json(list);
@@ -449,9 +434,7 @@ namespace FrontOfficeERP.Controllers
         private async Task<List<CashReportCompanyOutstanding>> CreateDefaultCompanyOutstandings()
         {
             var names = await _context.CompanyMasters
-                .Where(c => c.IsActive)
-                .OrderBy(c => c.SortOrder)
-                .ThenBy(c => c.CompanyName)
+                .OrderBy(c => c.CompanyName)
                 .Select(c => c.CompanyName)
                 .ToListAsync();
 
@@ -487,20 +470,6 @@ namespace FrontOfficeERP.Controllers
         public decimal TransferAccount { get; set; }
         public decimal TransferHO { get; set; }
         public decimal Cash { get; set; }
-    }
-
-    public class CounterDto
-    {
-        public string StaffName { get; set; } = string.Empty;
-        public int Denom2000 { get; set; }
-        public int Denom500 { get; set; }
-        public int Denom200 { get; set; }
-        public int Denom100 { get; set; }
-        public int Denom50 { get; set; }
-        public int Denom20 { get; set; }
-        public int Denom10 { get; set; }
-        public int Denom5 { get; set; }
-        public int Denom1 { get; set; }
     }
 
     public class CompanyOutstandingDto

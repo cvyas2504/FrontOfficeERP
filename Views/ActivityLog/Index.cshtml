@@ -1,0 +1,119 @@
+@model IEnumerable<FrontOfficeERP.Models.UserActivityLog>
+@{
+    ViewData["Title"] = "Activity Log";
+    int pageNum = ViewBag.Page ?? 1;
+    int totalPages = ViewBag.TotalPages ?? 1;
+    int totalCount = ViewBag.TotalCount ?? 0;
+}
+
+<div class="container-fluid p-3 p-lg-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-1"><i class="fas fa-history text-primary me-2"></i>Activity Log</h3>
+            <p class="text-muted small mb-0">@totalCount total records</p>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form asp-action="Index" method="get" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small">User</label>
+                    <select name="userName" class="form-select form-select-sm">
+                        <option value="">All Users</option>
+                        @if (ViewBag.UserNames != null)
+                        {
+                            foreach (var name in ViewBag.UserNames)
+                            {
+                                var sel = (ViewBag.UserName != null && ViewBag.UserName.ToString() == name.ToString()) ? " selected" : "";
+                                @Html.Raw("<option value=\"" + name + "\"" + sel + ">" + name + "</option>")
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Table / Module</label>
+                    <select name="tableName" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        @if (ViewBag.TableNames != null)
+                        {
+                            foreach (var t in ViewBag.TableNames)
+                            {
+                                var sel = (ViewBag.TableName != null && ViewBag.TableName.ToString() == t.ToString()) ? " selected" : "";
+                                @Html.Raw("<option value=\"" + t + "\"" + sel + ">" + t + "</option>")
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">IP Address</label>
+                    <input type="text" name="ipAddress" value="@ViewBag.IPAddress" class="form-control form-control-sm" placeholder="IP..." />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small">From</label>
+                    <input type="date" name="fromDate" value="@(ViewBag.FromDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small">To</label>
+                    <input type="date" name="toDate" value="@(ViewBag.ToDate?.ToString("yyyy-MM-dd"))" class="form-control form-control-sm" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-search me-1"></i>Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:40px;">#</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Table / Module</th>
+                        <th>Description</th>
+                        <th>IP Address</th>
+                        <th>Time</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Any())
+                    {
+                        var idx = (pageNum - 1) * (ViewBag.PageSize ?? 50);
+                        foreach (var log in Model)
+                        {
+                            idx++;
+                            <tr>
+                                <td class="text-muted small">@idx</td>
+                                <td><span class="fw-bold small">@log.UserName</span></td>
+                                <td><span class="badge bg-primary small">@log.Action</span></td>
+                                <td class="small">@log.TableName</td>
+                                <td class="small text-muted">@(log.Description?.Length > 80 ? log.Description.Substring(0, 80) + "..." : log.Description)</td>
+                                <td class="small text-muted">@log.IPAddress</td>
+                                <td class="small text-muted">@log.CreatedAt.ToString("dd-MMM-yyyy HH:mm")</td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr><td colspan="7" class="text-center text-muted py-4"><i class="fas fa-inbox fa-2x"></i><p class="mt-2 mb-0">No logs found</p></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (totalPages > 1)
+        {
+            <div class="card-footer d-flex justify-content-between align-items-center">
+                <span class="small text-muted">Page @pageNum of @totalPages</span>
+                <nav><ul class="pagination pagination-sm mb-0">
+                    @if (pageNum > 1) { <li class="page-item"><a class="page-link" href="?page=@(pageNum-1)&userName=@ViewBag.UserName&tableName=@ViewBag.TableName&ipAddress=@ViewBag.IPAddress">Prev</a></li> }
+                    @for (int i = Math.Max(1, pageNum - 2); i <= Math.Min(totalPages, pageNum + 2); i++)
+                    { <li class="page-item @(i == pageNum ? "active" : "")"><a class="page-link" href="?page=@i&userName=@ViewBag.UserName&tableName=@ViewBag.TableName&ipAddress=@ViewBag.IPAddress">@i</a></li> }
+                    @if (pageNum < totalPages) { <li class="page-item"><a class="page-link" href="?page=@(pageNum+1)&userName=@ViewBag.UserName&tableName=@ViewBag.TableName&ipAddress=@ViewBag.IPAddress">Next</a></li> }
+                </ul></nav>
+            </div>
+        }
+    </div>
+</div>

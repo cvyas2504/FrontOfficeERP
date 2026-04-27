@@ -1,0 +1,333 @@
+@model IEnumerable<FrontOfficeERP.Models.TaskNotification>
+@{
+    ViewData["Title"] = "Task Notifications";
+    var isAdmin = (Context.Session.GetInt32("IsAdmin") ?? 0) == 1;
+}
+
+<div class="container-fluid p-3 p-lg-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-1"><i class="fas fa-bell text-primary me-2"></i>Task Notifications</h3>
+            <p class="text-muted small mb-0">Stay updated with your tasks and assignments</p>
+        </div>
+        <div class="d-flex gap-2">
+            <button onclick="markAllRead()" class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-check-double me-1"></i>Mark All Read
+            </button>
+            @if (isAdmin)
+            {
+                <button onclick="showSendNotifModal()" class="btn btn-primary btn-sm">
+                    <i class="fas fa-paper-plane me-1"></i>Send Notification
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <div class="d-flex gap-2 flex-wrap">
+                <button onclick="filterNotifs('all')" class="btn btn-sm btn-primary" id="filterAll">All</button>
+                <button onclick="filterNotifs('unread')" class="btn btn-sm btn-outline-secondary" id="filterUnread">Unread</button>
+                <button onclick="filterNotifs('TaskAssigned')" class="btn btn-sm btn-outline-secondary" id="filterAssigned">
+                    <i class="fas fa-clipboard-list"></i> Assigned
+                </button>
+                <button onclick="filterNotifs('TaskUpdated')" class="btn btn-sm btn-outline-secondary" id="filterUpdated">
+                    <i class="fas fa-pen"></i> Updated
+                </button>
+                <button onclick="filterNotifs('TaskCompleted')" class="btn btn-sm btn-outline-secondary" id="filterCompleted">
+                    <i class="fas fa-check-circle"></i> Completed
+                </button>
+                <button onclick="filterNotifs('TaskOverdue')" class="btn btn-sm btn-outline-secondary" id="filterOverdue">
+                    <i class="fas fa-exclamation-triangle"></i> Overdue
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifications List -->
+    <div id="notifListContainer">
+        <div class="text-center text-muted py-5">
+            <i class="fas fa-spinner fa-spin fa-2x"></i>
+            <p class="mt-2">Loading notifications...</p>
+        </div>
+    </div>
+</div>
+
+<!-- Send Notification Modal (Admin Only) -->
+<div class="modal fade" id="sendNotifModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-paper-plane me-2"></i>Send Task Notification</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Send To</label>
+                    <select id="notifTargetUser" class="form-select">
+                        <option value="broadcast">All Users (Broadcast)</option>
+                    </select>
+                    <small class="text-muted">Individual users loaded from database</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Title *</label>
+                    <input type="text" id="notifTitle" class="form-control" placeholder="Task title..." maxlength="100">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Description</label>
+                    <textarea id="notifDesc" class="form-control" rows="3" placeholder="Task description..."></textarea>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-6">
+                        <label class="form-label">Priority</label>
+                        <select id="notifPriority" class="form-select">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                            <option value="Urgent">Urgent</option>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">Module</label>
+                        <select id="notifModule" class="form-select">
+                            <option value="General">General</option>
+                            <option value="Task">Task</option>
+                            <option value="Patient">Patient</option>
+                            <option value="Appointment">Appointment</option>
+                            <option value="Lab">Lab</option>
+                            <option value="Pharmacy">Pharmacy</option>
+                            <option value="Billing">Billing</option>
+                            <option value="HR">HR</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Due Date (optional)</label>
+                    <input type="date" id="notifDueDate" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Action URL (optional)</label>
+                    <input type="text" id="notifActionUrl" class="form-control" placeholder="/Task/Details/5">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" onclick="sendNotification()" class="btn btn-primary">
+                    <i class="fas fa-paper-plane me-1"></i>Send
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    let currentFilter = 'all';
+    let allNotifs = [];
+
+    // Load notifications on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        loadAllNotifs();
+        loadUsersForDropdown();
+    });
+
+    // Load all notifications
+    async function loadAllNotifs() {
+        const container = document.getElementById('notifListContainer');
+        container.innerHTML = '<div class="text-center text-muted py-5"><i class="fas fa-spinner fa-spin fa-2x"></i><p class="mt-2">Loading...</p></div>';
+
+        try {
+            const response = await fetch(window.baseUrl + '/TaskNotification/GetAll?page=1&pageSize=50');
+            if (response.ok) {
+                const data = await response.json();
+                allNotifs = data.notifications || [];
+                renderNotifList(allNotifs);
+                // Update page badge
+                if (data.unreadCount > 0) {
+                    updateTaskNotifBadge(data.unreadCount);
+                }
+            }
+        } catch (e) {
+            container.innerHTML = '<div class="alert alert-danger">Failed to load notifications</div>';
+        }
+    }
+
+    // Render notification list
+    function renderNotifList(notifs) {
+        const container = document.getElementById('notifListContainer');
+        if (!notifs || notifs.length === 0) {
+            container.innerHTML = '<div class="text-center text-muted py-5"><i class="fas fa-bell-slash fa-3x"></i><p class="mt-3">No notifications found</p></div>';
+            return;
+        }
+
+        let html = '';
+        notifs.forEach(n => {
+            const isUnread = !n.isRead;
+            const bgClass = isUnread ? 'border-start border-4' : 'opacity-75';
+            const borderColor = getPriorityColor(n.priority);
+            const icon = getNotifIcon(n.notificationType);
+            const iconBg = getNotifIconBg(n.notificationType);
+            const priorityHtml = n.priority && n.priority !== 'Medium'
+                ? '<span class="badge bg-' + (n.priority === 'Urgent' ? 'danger' : n.priority === 'High' ? 'warning' : 'success') + ' me-1">' + n.priority + '</span>' : '';
+
+            html += '<div class="card mb-2 ' + bgClass + '" style="border-color:' + borderColor + ' !important;cursor:pointer;" onclick="openNotifPage(' + n.id + ',\'' + (n.actionUrl || '') + '\')">' +
+                '<div class="card-body py-2 px-3">' +
+                    '<div class="d-flex align-items-start gap-3">' +
+                        '<div class="rounded-2 d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width:40px;height:40px;background:' + iconBg + ';">' +
+                            '<i class="fas ' + icon + '"></i>' +
+                        '</div>' +
+                        '<div class="flex-grow-1 min-w-0">' +
+                            '<div class="d-flex justify-content-between align-items-start">' +
+                                '<h6 class="mb-0" style="font-size:14px;font-weight:600;">' + escapeHtml(n.title) + ' ' + priorityHtml + '</h6>' +
+                                (isUnread ? '<span class="badge bg-primary" style="font-size:9px;">NEW</span>' : '') +
+                            '</div>' +
+                            '<p class="text-muted mb-1 small" style="font-size:12px;">' + escapeHtml(n.description || '') + '</p>' +
+                            '<div class="d-flex gap-3" style="font-size:11px;color:#94a3b8;">' +
+                                '<span><i class="fas fa-user me-1"></i>' + escapeHtml(n.createdBy || '') + '</span>' +
+                                '<span><i class="fas fa-clock me-1"></i>' + (n.createdAt || '') + '</span>' +
+                                (n.module ? '<span><i class="fas fa-cube me-1"></i>' + n.module + '</span>' : '') +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        });
+
+        container.innerHTML = html;
+    }
+
+    // Filter notifications
+    function filterNotifs(type) {
+        currentFilter = type;
+        // Update button styles
+        document.querySelectorAll('[id^="filter"]').forEach(btn => {
+            btn.className = 'btn btn-sm btn-outline-secondary';
+        });
+        const activeBtn = document.getElementById('filter' + type.charAt(0).toUpperCase() + type.slice(1));
+        if (activeBtn) activeBtn.className = 'btn btn-sm btn-primary';
+
+        let filtered = allNotifs;
+        if (type === 'unread') filtered = allNotifs.filter(n => !n.isRead);
+        else if (type !== 'all') filtered = allNotifs.filter(n => n.notificationType === type);
+
+        renderNotifList(filtered);
+    }
+
+    // Open notification
+    async function openNotifPage(id, actionUrl) {
+        try { await fetch(window.baseUrl + '/TaskNotification/MarkAsRead/' + id, { method: 'POST' }); } catch(e) {}
+        if (actionUrl) { window.location.href = actionUrl; }
+        else { loadAllNotifs(); }
+    }
+
+    // Mark all read
+    async function markAllRead() {
+        try {
+            await fetch(window.baseUrl + '/TaskNotification/MarkAllAsRead', { method: 'POST' });
+            updateTaskNotifBadge(0);
+            loadAllNotifs();
+        } catch(e) {}
+    }
+
+    // Show send modal
+    function showSendNotifModal() {
+        new bootstrap.Modal(document.getElementById('sendNotifModal')).show();
+    }
+
+    // Load users for dropdown
+    async function loadUsersForDropdown() {
+        try {
+            const response = await fetch(window.baseUrl + '/Chat/GetUsers');
+            if (response.ok) {
+                const users = await response.json();
+                const select = document.getElementById('notifTargetUser');
+                users.forEach(u => {
+                    const opt = document.createElement('option');
+                    opt.value = u.id;
+                    opt.textContent = u.fullName || u.username;
+                    select.appendChild(opt);
+                });
+            }
+        } catch(e) {}
+    }
+
+    // Send notification
+    async function sendNotification() {
+        const targetUser = document.getElementById('notifTargetUser').value;
+        const title = document.getElementById('notifTitle').value.trim();
+        const desc = document.getElementById('notifDesc').value.trim();
+        const priority = document.getElementById('notifPriority').value;
+        const module = document.getElementById('notifModule').value;
+        const dueDate = document.getElementById('notifDueDate').value || null;
+        const actionUrl = document.getElementById('notifActionUrl').value.trim();
+
+        if (!title) { alert('Title is required'); return; }
+
+        try {
+            const url = targetUser === 'broadcast'
+                ? window.baseUrl + '/TaskNotification/Broadcast'
+                : window.baseUrl + '/TaskNotification/Send';
+
+            const body = targetUser === 'broadcast'
+                ? { title, description: desc, priority, module, actionUrl }
+                : { assignedToUserId: parseInt(targetUser), title, description: desc, priority, module, actionUrl, dueDate };
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            if (response.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('sendNotifModal')).hide();
+                document.getElementById('notifTitle').value = '';
+                document.getElementById('notifDesc').value = '';
+                loadAllNotifs();
+            }
+        } catch(e) {
+            alert('Failed to send notification');
+        }
+    }
+
+    function getPriorityColor(priority) {
+        switch(priority) {
+            case 'Urgent': return '#ef4444';
+            case 'High': return '#f59e0b';
+            case 'Low': return '#22c55e';
+            default: return '#6366f1';
+        }
+    }
+
+    function getNotifIcon(type) {
+        switch(type) {
+            case 'TaskAssigned': return 'fa-clipboard-list';
+            case 'TaskUpdated': return 'fa-pen';
+            case 'TaskCompleted': return 'fa-check-circle';
+            case 'TaskOverdue': return 'fa-exclamation-triangle';
+            case 'TaskReminder': return 'fa-clock';
+            case 'Broadcast': return 'fa-bullhorn';
+            default: return 'fa-bell';
+        }
+    }
+
+    function getNotifIconBg(type) {
+        switch(type) {
+            case 'TaskAssigned': return 'linear-gradient(135deg,#6366f1,#8b5cf6)';
+            case 'TaskUpdated': return 'linear-gradient(135deg,#0ea5e9,#06b6d4)';
+            case 'TaskCompleted': return 'linear-gradient(135deg,#22c55e,#16a34a)';
+            case 'TaskOverdue': return 'linear-gradient(135deg,#ef4444,#dc2626)';
+            case 'TaskReminder': return 'linear-gradient(135deg,#f59e0b,#d97706)';
+            case 'Broadcast': return 'linear-gradient(135deg,#ec4899,#db2777)';
+            default: return 'linear-gradient(135deg,#6366f1,#8b5cf6)';
+        }
+    }
+
+    function escapeHtml(text) {
+        var d = document.createElement('div');
+        d.textContent = text || '';
+        return d.innerHTML;
+    }
+</script>
+}

@@ -1,517 +1,1325 @@
 @model FrontOfficeERP.Models.DashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
-    var isAdmin = ViewBag.IsAdmin as bool? ?? false;
+    // Try multiple ways to detect admin status
+    var isAdminVal = ViewData["IsAdmin"];
+    bool isAdmin = false;
+    if (isAdminVal is bool b) { isAdmin = b; }
+    else if (isAdminVal != null) { bool.TryParse(isAdminVal.ToString(), out isAdmin); }
+    // Fallback: check session directly
+    if (!isAdmin) { isAdmin = (Context.Session.GetInt32("IsAdmin") ?? 0) == 1; }
+
+    var accessibleModules = ViewData["AccessibleModules"] as List<string> ?? new List<string>();
+    // Fallback: if ViewData didn't have modules, read from session
+    if (accessibleModules.Count == 0)
+    {
+        var sessionMods = Context.Session.GetString("AccessibleModules") ?? "";
+        if (!string.IsNullOrEmpty(sessionMods))
+        {
+            accessibleModules = sessionMods.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
+    }
+    bool CanSee(string mod) => isAdmin || accessibleModules.Contains(mod);
+    bool CanUploadLiveScreen = isAdmin || accessibleModules.Contains("LiveScreenUpload");
 }
 
-@* ========== LIVE NOTIFICATION FEED (Top Banner) ========== *@
-<div id="liveFeedContainer" class="position-relative mb-3" style="height:42px; overflow:hidden; border-radius:8px; background:linear-gradient(135deg,#1a1a2e,#16213e); border:1px solid #0f3460;">
-    <div class="d-flex align-items-center h-100 px-2">
-        <div class="flex-shrink-0 me-2">
-            <span class="badge bg-danger px-2 py-1" style="font-size:10px; animation: feedPulse 1.5s infinite;">
-                <i class="fas fa-broadcast-tower me-1"></i>LIVE
-            </span>
+<!-- ==================== DOCTOR DAY UNIT - LIVE SCREEN ==================== -->
+<div id="liveScreenContainer" class="live-screen-container mb-4">
+    <!-- Header Bar -->
+    <div class="live-screen-header">
+        <div class="d-flex align-items-center gap-2">
+            <span class="live-screen-dot"></span>
+            <span class="live-screen-badge">LIVE</span>
+            <span class="live-screen-title" id="liveScreenTitle">Doctor Day Unit</span>
+            <span class="live-screen-filename" id="liveScreenFilename" style="display:none;"></span>
+            <span class="live-screen-time" id="liveScreenTime"></span>
         </div>
-        <div id="liveFeedScroll" class="flex-grow-1 position-relative" style="height:42px; overflow:hidden;">
+        <div class="d-flex align-items-center gap-2">
+            @if (isAdmin || CanUploadLiveScreen)
+            {
+                <button class="btn btn-sm live-screen-btn" onclick="toggleUploadPanel()" title="Upload Word File">
+                    <i class="fas fa-cloud-upload-alt me-1"></i><span class="d-none d-sm-inline">Upload .docx</span>
+                </button>
+            }
+            @if (isAdmin)
+            {
+                <button class="btn btn-sm live-screen-btn" onclick="clearLiveScreen()" title="Clear Screen">
+                    <i class="fas fa-eraser"></i>
+                </button>
+            }
+            <button class="btn btn-sm live-screen-btn" onclick="toggleLiveScreenFullscreen()" title="Fullscreen">
+                <i class="fas fa-expand" id="liveScreenExpandIcon"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Upload Panel (admin or granted user, hidden by default) -->
+    @if (isAdmin || CanUploadLiveScreen)
+    {
+        <div id="liveScreenUploadPanel" style="display:none;" class="live-screen-upload-panel">
+            <div class="d-flex align-items-center gap-2 p-2">
+                <input type="text" id="liveScreenTitleInput" class="form-control form-control-sm" placeholder="Screen title (optional)" style="max-width:220px; background:rgba(255,255,255,0.1); border-color:rgba(255,255,255,0.2); color:#fff;">
+                <label class="btn btn-sm btn-light" style="cursor:pointer;">
+                    <i class="fas fa-file-word me-1"></i>Choose .docx
+                    <input type="file" id="liveScreenFileInput" accept=".docx" style="display:none;" onchange="uploadLiveScreenFile(this)">
+                </label>
+                <span id="liveScreenUploadStatus" class="text-white-50" style="font-size:12px;"></span>
+            </div>
+        </div>
+    }
+
+    <!-- Content Area (scrollable) -->
+    <div class="live-screen-body" id="liveScreenBody">
+        <div class="live-screen-empty" id="liveScreenEmpty">
+            <i class="fas fa-tv fa-3x mb-3" style="opacity:0.3;"></i>
+            <p style="color:#64748b; font-size:0.9rem;">No content loaded. Upload a .docx file to display.</p>
+        </div>
+        <div id="liveScreenContent" style="display:none;"></div>
+    </div>
+</div>
+
+<!-- ==================== LIVE NOTIFICATION TICKER ==================== -->
+<div id="liveFeedContainer" class="notif-ticker mb-4">
+    <div class="d-flex align-items-center h-100 px-3">
+        <div class="flex-shrink-0 me-3">
+            <span class="ticker-live-badge"><i class="fas fa-broadcast-tower me-1"></i>LIVE</span>
+        </div>
+        <div id="liveFeedScroll" class="flex-grow-1" style="height:36px; overflow:hidden;">
             <div id="liveFeedItems" class="d-flex flex-column" style="transition: transform 0.8s ease-in-out;">
-                <div class="text-center text-light py-2" style="font-size:13px;">
+                <div class="text-center ticker-text py-1">
                     <i class="fas fa-bell me-1"></i> Welcome to FrontOffice ERP Dashboard
                 </div>
             </div>
         </div>
     </div>
-    <style>
-        @@keyframes feedPulse {
-            0%,100% { opacity:1; transform:scale(1); }
-            50% { opacity:0.7; transform:scale(1.05); }
-        }
-    </style>
 </div>
 
-<div class="row mb-4">
-    <div class="col-md-2 col-sm-6 mb-3">
-        <div class="card bg-primary text-white shadow-sm">
-            <div class="card-body text-center p-3">
-                <i class="fas fa-users fa-2x mb-2"></i>
-                <h4>@Model.TotalEmployees</h4>
-                <small>Employees</small>
+<!-- ==================== STATS ROW ==================== -->
+<div class="stats-row mb-4">
+    <a href="javascript:void(0)" class="stat-chip stat-chip-blue">
+        <i class="fas fa-users"></i>
+        <div class="stat-chip-info"><span class="stat-chip-num">@Model.TotalEmployees</span><span class="stat-chip-label">Employees</span></div>
+    </a>
+    <a href="javascript:void(0)" class="stat-chip stat-chip-green">
+        <i class="fas fa-tasks"></i>
+        <div class="stat-chip-info"><span class="stat-chip-num">@Model.TotalTasks</span><span class="stat-chip-label">Total Tasks</span></div>
+    </a>
+    <a href="javascript:void(0)" class="stat-chip stat-chip-orange">
+        <i class="fas fa-spinner"></i>
+        <div class="stat-chip-info"><span class="stat-chip-num">@Model.InProgressTasks</span><span class="stat-chip-label">In Progress</span></div>
+    </a>
+    <a href="javascript:void(0)" class="stat-chip stat-chip-cyan">
+        <i class="fas fa-hourglass-half"></i>
+        <div class="stat-chip-info"><span class="stat-chip-num">@Model.PendingTasks</span><span class="stat-chip-label">Pending</span></div>
+    </a>
+    <a href="javascript:void(0)" class="stat-chip stat-chip-emerald">
+        <i class="fas fa-check-circle"></i>
+        <div class="stat-chip-info"><span class="stat-chip-num">@Model.CompletedTasks</span><span class="stat-chip-label">Completed</span></div>
+    </a>
+    <a href="javascript:void(0)" class="stat-chip stat-chip-rose">
+        <i class="fas fa-calendar-day"></i>
+        <div class="stat-chip-info"><span class="stat-chip-num">@Model.TodayDutyCount</span><span class="stat-chip-label">On Duty</span></div>
+    </a>
+</div>
+
+<!-- ==================== MODULE CARDS GRID ==================== -->
+<div class="module-grid">
+
+    @if (CanSee("DutyRoster"))
+    {
+        <a href="@Url.Action("Index", "DutyRoster")" class="module-card" style="--c1:#6366f1; --c2:#8b5cf6;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-calendar-alt"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Duty Roster</h3><p class="module-card-desc">Manage monthly duty schedules</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("Task"))
+    {
+        <a href="@Url.Action("Index", "Task")" class="module-card" style="--c1:#0ea5e9; --c2:#06b6d4;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-clipboard-check"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">To-Do Tasks</h3><p class="module-card-desc">Track &amp; manage tasks</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("PdfEditor"))
+    {
+        <a href="@Url.Action("Index", "PdfEditor")" class="module-card" style="--c1:#ef4444; --c2:#f97316;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-file-pdf"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">PDF Editor</h3><p class="module-card-desc">Edit &amp; manipulate PDF files</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("ExcelCompare"))
+    {
+        <a href="@Url.Action("Index", "ExcelCompare")" class="module-card" style="--c1:#22c55e; --c2:#10b981;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-file-excel"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Excel Compare</h3><p class="module-card-desc">Compare &amp; analyze spreadsheets</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("Report"))
+    {
+        <a href="@Url.Action("Index", "Report")" class="module-card" style="--c1:#f59e0b; --c2:#f97316;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-chart-bar"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Reports</h3><p class="module-card-desc">View reports &amp; analytics</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("Chat"))
+    {
+        <a href="@Url.Action("Chat", "Chat")" class="module-card" style="--c1:#06b6d4; --c2:#3b82f6;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-comments"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Live Chat</h3><p class="module-card-desc">Real-time team messaging</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("CashCenter"))
+    {
+        <a href="@Url.Action("Index", "CashCenter")" class="module-card" style="--c1:#8b5cf6; --c2:#a855f7;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-coins"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Cash Center</h3><p class="module-card-desc">Cash management &amp; tracking</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("CashReport"))
+    {
+        <a href="@Url.Action("Index", "CashReport")" class="module-card" style="--c1:#14b8a6; --c2:#06b6d4;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-cash-register"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Cash Counter</h3><p class="module-card-desc">Daily cash counter operations</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (CanSee("MIS"))
+    {
+        <a href="@Url.Action("Index", "MIS")" class="module-card" style="--c1:#ec4899; --c2:#f43f5e;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-chart-pie"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">MIS Dashboard</h3><p class="module-card-desc">Management info system</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+
+    @* ==================== LIVE SCREEN MODULE CARDS ==================== *@
+    @if (isAdmin || CanUploadLiveScreen)
+    {
+        <a href="@Url.Action("Upload", "LiveScreen")" class="module-card" style="--c1:#a855f7; --c2:#7c3aed;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-broadcast-tower"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Live Screen Upload</h3><p class="module-card-desc">Upload Word file to live display</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (isAdmin)
+    {
+        <a href="@Url.Action("ManageAccess", "LiveScreen")" class="module-card" style="--c1:#6366f1; --c2:#4f46e5;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-user-shield"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Live Screen Access</h3><p class="module-card-desc">Grant/revoke upload permissions</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+
+    @* ==================== ADMIN MODULE CARDS ==================== *@
+    @if (isAdmin || CanSee("AdminUsers") || CanSee("AdminEmployees") || CanSee("AdminShifts") || CanSee("AdminTaskMaster") || CanSee("CompanyMaster"))
+    {
+        <div class="module-grid-header">
+            <span><i class="fas fa-shield-halved me-2"></i>Admin Panel</span>
+        </div>
+    }
+    @if (isAdmin || CanSee("AdminUsers"))
+    {
+        <a href="@Url.Action("Users", "Admin")" class="module-card" style="--c1:#64748b; --c2:#475569;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-users-cog"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">User Management</h3><p class="module-card-desc">Manage users &amp; accounts</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (isAdmin || CanSee("AdminEmployees"))
+    {
+        <a href="@Url.Action("Employees", "Admin")" class="module-card" style="--c1:#0f766e; --c2:#115e59;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-id-badge"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Employee Master</h3><p class="module-card-desc">Manage employee records</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (isAdmin || CanSee("AdminShifts"))
+    {
+        <a href="@Url.Action("Shifts", "Admin")" class="module-card" style="--c1:#7c3aed; --c2:#6d28d9;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-clock"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Duty Shifts</h3><p class="module-card-desc">Configure duty shift timings</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (isAdmin || CanSee("AdminTaskMaster"))
+    {
+        <a href="@Url.Action("TaskMasters", "Admin")" class="module-card" style="--c1:#b45309; --c2:#92400e;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-list-check"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Task Master</h3><p class="module-card-desc">Define &amp; manage task types</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (isAdmin)
+    {
+        <a href="@Url.Action("UserAccess", "Admin")" class="module-card" style="--c1:#dc2626; --c2:#991b1b;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-key"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">User Access</h3><p class="module-card-desc">Role &amp; permission control</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (isAdmin || CanSee("CompanyMaster"))
+    {
+        <a href="@Url.Action("Index", "CompanyMaster")" class="module-card" style="--c1:#1d4ed8; --c2:#1e40af;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-building"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">Company Master</h3><p class="module-card-desc">Company settings &amp; info</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+    @if (isAdmin)
+    {
+        <a href="@Url.Action("Index", "ActivityLog")" class="module-card" style="--c1:#0891b2; --c2:#0e7490;" onclick="setFullscreenNav(event)">
+            <div class="module-card-glow"></div>
+            <div class="module-card-inner">
+                <div class="module-card-icon"><i class="fas fa-chart-line"></i></div>
+                <div class="module-card-body"><h3 class="module-card-title">User Activity</h3><p class="module-card-desc">Track user access &amp; IP log</p></div>
+                <div class="module-card-arrow"><i class="fas fa-arrow-right"></i></div>
+            </div>
+        </a>
+    }
+
+</div>
+
+<!-- ==================== TODAY'S OVERVIEW (Compact) ==================== -->
+<div class="row mt-4 g-3">
+    <div class="col-lg-6">
+        <div class="dash-mini-card">
+            <div class="dash-mini-header">
+                <span><i class="fas fa-clock me-2"></i>Today's Roster</span>
+                <a href="@Url.Action("Index", "DutyRoster")" class="dash-mini-link" onclick="setFullscreenNav(event)">View All</a>
+            </div>
+            <div class="dash-mini-body">
+                @if (Model.TodayRoster != null && Model.TodayRoster.Count > 0)
+                {
+                    foreach (var item in Model.TodayRoster.Take(5))
+                    {
+                        var statusBadge = item.Status == "Off" ? "badge-secondary" : item.Status == "Leave" ? "badge-warning" : "badge-success";
+                        var statusText = item.Status == "Off" ? "OFF" : item.Status == "Leave" ? "L" : (item.DutyShift != null ? item.DutyShift.DisplayText : "W");
+                        <div class="dash-mini-row">
+                            <span class="dash-mini-name"><i class="fas fa-user-circle me-1 text-muted"></i>@(item.Employee != null ? item.Employee.FullName : "")</span>
+                            <span class="badge @statusBadge" style="font-size:11px;">@statusText</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="text-center text-muted py-3" style="font-size:13px;"><i class="fas fa-calendar-xmark me-1"></i>No roster data</div>
+                }
             </div>
         </div>
     </div>
-    <div class="col-md-2 col-sm-6 mb-3">
-        <div class="card bg-success text-white shadow-sm">
-            <div class="card-body text-center p-3">
-                <i class="fas fa-tasks fa-2x mb-2"></i>
-                <h4>@Model.TotalTasks</h4>
-                <small>Total Tasks</small>
+    <div class="col-lg-6">
+        <div class="dash-mini-card">
+            <div class="dash-mini-header">
+                <span><i class="fas fa-tasks me-2"></i>Recent Tasks</span>
+                <a href="@Url.Action("Index", "Task")" class="dash-mini-link" onclick="setFullscreenNav(event)">View All</a>
             </div>
-        </div>
-    </div>
-    <div class="col-md-2 col-sm-6 mb-3">
-        <div class="card bg-warning text-white shadow-sm">
-            <div class="card-body text-center p-3">
-                <i class="fas fa-spinner fa-2x mb-2"></i>
-                <h4>@Model.InProgressTasks</h4>
-                <small>In Progress</small>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-2 col-sm-6 mb-3">
-        <div class="card bg-info text-white shadow-sm">
-            <div class="card-body text-center p-3">
-                <i class="fas fa-hourglass-half fa-2x mb-2"></i>
-                <h4>@Model.PendingTasks</h4>
-                <small>Pending</small>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-2 col-sm-6 mb-3">
-        <div class="card bg-success text-white shadow-sm">
-            <div class="card-body text-center p-3">
-                <i class="fas fa-check-circle fa-2x mb-2"></i>
-                <h4>@Model.CompletedTasks</h4>
-                <small>Completed</small>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-2 col-sm-6 mb-3">
-        <div class="card bg-danger text-white shadow-sm">
-            <div class="card-body text-center p-3">
-                <i class="fas fa-calendar-day fa-2x mb-2"></i>
-                <h4>@Model.TodayDutyCount</h4>
-                <small>On Duty Today</small>
+            <div class="dash-mini-body">
+                @if (Model.RecentTasks != null && Model.RecentTasks.Count > 0)
+                {
+                    foreach (var item in Model.RecentTasks.Take(5))
+                    {
+                        var pColor = item.Progress == 100 ? "#22c55e" : item.Progress >= 50 ? "#3b82f6" : "#f59e0b";
+                        <div class="dash-mini-row">
+                            <span class="dash-mini-name flex-grow-1">
+                                <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:@pColor; margin-right:6px;"></span>
+                                @(item.TaskMaster != null ? item.TaskMaster.TaskName : "")
+                            </span>
+                            <span class="dash-mini-progress" style="--prog-color:@pColor;">@item.Progress%</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="text-center text-muted py-3" style="font-size:13px;"><i class="fas fa-clipboard me-1"></i>No tasks</div>
+                }
             </div>
         </div>
     </div>
 </div>
 
-<div class="row">
-    <div class="col-lg-6 mb-4">
-        <div class="card shadow-sm">
-            <div class="card-header bg-primary text-white">
-                <i class="fas fa-clock me-2"></i> Today's Duty Roster
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Employee</th>
-                                <th>Shift</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @if (Model.TodayRoster != null)
-                            {
-                                foreach (var item in Model.TodayRoster)
-                                {
-                                    <tr>
-                                        <td><i class="fas fa-user me-2 text-muted"></i>@item.Employee?.FullName</td>
-                                        <td><span class="badge bg-info">@item.DutyShift?.DisplayText</span></td>
-                                        <td>
-                                            @if (item.Status == "Off")
-                                            {
-                                                <span class="badge bg-secondary">OFF</span>
-                                            }
-                                            else if (item.Status == "Leave")
-                                            {
-                                                <span class="badge bg-warning text-dark">LEAVE</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-success">Working</span>
-                                            }
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-lg-6 mb-4">
-        <div class="card shadow-sm">
-            <div class="card-header bg-success text-white">
-                <i class="fas fa-tasks me-2"></i> Recent Tasks
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Task</th>
-                                <th>Assigned To</th>
-                                <th>Progress</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @if (Model.RecentTasks != null)
-                            {
-                                foreach (var item in Model.RecentTasks)
-                                {
-                                    <tr>
-                                        <td>@item.TaskMaster?.TaskName</td>
-                                        <td>@item.Employee?.FullName</td>
-                                        <td>
-                                            <div class="progress" style="height:20px; min-width:80px;">
-                                                <div class="progress-bar @(item.Progress==100?"bg-success":item.Progress>=50?"bg-info":"bg-warning")"
-                                                     style="width:@item.Progress%">@item.Progress%</div>
-                                            </div>
-                                        </td>
-                                        <td>
-                                            @{
-                                                var statusClass = item.Status switch {
-                                                    "Completed" => "bg-success",
-                                                    "InProgress" => "bg-info",
-                                                    "Pending" => "bg-warning text-dark",
-                                                    "Overdue" => "bg-danger",
-                                                    _ => "bg-secondary"
-                                                };
-                                            }
-                                            <span class="badge @statusClass">@item.Status</span>
-                                        </td>
-                                    </tr>
-                                }
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-@* ========== ADMIN BROADCAST CONTROL PANEL ========== *@
+@* ========== ADMIN BROADCAST PANEL ========== *@
 @if (isAdmin)
 {
-<div class="row mt-2">
-    <div class="col-lg-8 mx-auto">
-        <div class="card shadow-sm border-danger">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <span><i class="fas fa-bullhorn me-2"></i>Broadcast Live Notification</span>
-                <button class="btn btn-outline-warning btn-sm" onclick="toggleBroadcastPanel()" id="btnToggleBroadcast">
-                    <i class="fas fa-chevron-down me-1"></i>Toggle
-                </button>
-            </div>
-            <div id="broadcastPanel" style="display:none;">
-                <div class="card-body">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <label class="form-label fw-bold"><i class="fas fa-comment-dots me-1"></i>Notification Message</label>
-                            <textarea id="notifMessage" class="form-control" rows="2" maxlength="1000" placeholder="Type your notification message here..."></textarea>
-                            <div class="d-flex justify-content-between mt-1">
+    <div class="row mt-3 g-3">
+        <div class="col-12">
+            <div class="dash-broadcast-card">
+                <div class="dash-mini-header">
+                    <span><i class="fas fa-bullhorn me-2"></i>Broadcast Notification</span>
+                    <button class="btn btn-sm btn-outline-light" onclick="toggleBroadcastPanel()" id="btnToggleBroadcast">
+                        <i class="fas fa-chevron-down me-1"></i>Toggle
+                    </button>
+                </div>
+                <div id="broadcastPanel" style="display:none;">
+                    <div class="p-3">
+                        <div class="row g-2 mb-2">
+                            <div class="col-md-6">
+                                <textarea id="notifMessage" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="Type notification..."></textarea>
                                 <small class="text-muted"><span id="charCount">0</span>/1000</small>
-                                <small class="text-muted">This will be visible to ALL users in real-time</small>
+                            </div>
+                            <div class="col-md-3">
+                                <select id="notifPriority" class="form-select form-select-sm">
+                                    <option value="info">Info</option>
+                                    <option value="success">Success</option>
+                                    <option value="warning">Warning</option>
+                                    <option value="danger">Danger</option>
+                                </select>
+                                <select id="notifExpiry" class="form-select form-select-sm mt-1">
+                                    <option value="">No Expiry</option>
+                                    <option value="5">5 min</option>
+                                    <option value="15">15 min</option>
+                                    <option value="60">1 hour</option>
+                                    <option value="1440">24 hours</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 d-flex flex-column justify-content-end gap-1">
+                                <button class="btn btn-danger btn-sm w-100" onclick="broadcastNotification()" id="btnBroadcast">
+                                    <i class="fas fa-broadcast-tower me-1"></i>Broadcast
+                                </button>
+                                <div class="d-flex gap-1">
+                                    <button class="btn btn-outline-warning btn-sm flex-grow-1" onclick="clearAllNotifications()"><i class="fas fa-trash-alt"></i></button>
+                                    <button class="btn btn-outline-light btn-sm flex-grow-1" onclick="refreshNotifications()"><i class="fas fa-sync-alt"></i></button>
+                                    <span class="badge bg-secondary align-self-center ms-1" id="notifCount">0</span>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold"><i class="fas fa-flag me-1"></i>Priority</label>
-                            <select id="notifPriority" class="form-select">
-                                <option value="info">Info (Blue)</option>
-                                <option value="success">Success (Green)</option>
-                                <option value="warning">Warning (Yellow)</option>
-                                <option value="danger">Danger (Red)</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-bold"><i class="fas fa-clock me-1"></i>Auto-expire (optional)</label>
-                            <select id="notifExpiry" class="form-select">
-                                <option value="">Never</option>
-                                <option value="5">5 Minutes</option>
-                                <option value="15">15 Minutes</option>
-                                <option value="30">30 Minutes</option>
-                                <option value="60">1 Hour</option>
-                                <option value="240">4 Hours</option>
-                                <option value="480">8 Hours</option>
-                                <option value="1440">24 Hours</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button class="btn btn-danger w-100" onclick="broadcastNotification()" id="btnBroadcast">
-                                <i class="fas fa-broadcast-tower me-2"></i>Broadcast Now
-                            </button>
-                        </div>
+                        <div id="adminNotifList" style="max-height:120px; overflow-y:auto;"></div>
                     </div>
-                    <hr />
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            <span class="badge bg-secondary" id="notifCount">0</span>
-                            <small class="text-muted ms-1">active notifications</small>
-                        </div>
-                        <div>
-                            <button class="btn btn-outline-warning btn-sm me-2" onclick="clearAllNotifications()">
-                                <i class="fas fa-trash-alt me-1"></i>Clear All
-                            </button>
-                            <button class="btn btn-outline-secondary btn-sm" onclick="refreshNotifications()">
-                                <i class="fas fa-sync-alt me-1"></i>Refresh
-                            </button>
-                        </div>
-                    </div>
-                    <div id="adminNotifList" class="mt-2" style="max-height:200px; overflow-y:auto;"></div>
                 </div>
             </div>
         </div>
     </div>
-</div>
 }
 
 @section Scripts {
-<script>
-    // ===================== LIVE NOTIFICATION FEED =====================
-    let notifItems = [];
-    let currentFeedIndex = 0;
-    let feedScrollInterval = null;
-
-    const priorityColors = {
-        'info':    { bg: '#0d6efd', icon: 'fa-info-circle' },
-        'success': { bg: '#198754', icon: 'fa-check-circle' },
-        'warning': { bg: '#ffc107', icon: 'fa-exclamation-triangle', text: '#212529' },
-        'danger':  { bg: '#dc3545', icon: 'fa-times-circle' }
-    };
-
-    // Load initial notifications
-    async function loadNotifications() {
-        try {
-            const res = await fetch(getBaseUrl() + '/Dashboard/GetNotifications');
-            const data = await res.json();
-            if (Array.isArray(data)) {
-                notifItems = data;
-                renderFeed();
-                updateAdminList();
-            }
-        } catch (e) {
-            console.error('Failed to load notifications:', e);
-        }
-    }
-
-    // Render feed items
-    function renderFeed() {
-        const container = document.getElementById('liveFeedItems');
-        if (!container || notifItems.length === 0) return;
-
-        let html = '';
-        notifItems.forEach(function(n) {
-            const pc = priorityColors[n.priority] || priorityColors['info'];
-            const textColor = pc.text ? pc.text : '#fff';
-            html += '<div class="d-flex align-items-center py-2 px-3" data-notif-id="' + n.id + '" style="min-height:42px;">';
-            html += '<i class="fas ' + pc.icon + ' me-2" style="color:' + pc.bg + ';"></i>';
-            html += '<span class="flex-grow-1" style="color:' + textColor + '; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(n.message) + '</span>';
-            html += '<small style="color:#aaa; font-size:10px;" class="ms-2">' + n.createdAt + '</small>';
-            html += '</div>';
-        });
-        container.innerHTML = html;
-
-        // Start scroll if not running
-        if (notifItems.length > 1) {
-            startFeedScroll();
-        }
-    }
-
-    // Auto-scroll feed from bottom to top (like news ticker, vertical)
-    function startFeedScroll() {
-        if (feedScrollInterval) clearInterval(feedScrollInterval);
-        const container = document.getElementById('liveFeedItems');
-        const scrollBox = document.getElementById('liveFeedScroll');
-        if (!container || !scrollBox) return;
-
-        let currentItem = 0;
-        const itemHeight = 42;
-
-        feedScrollInterval = setInterval(function() {
-            if (notifItems.length <= 1) return;
-            currentItem = (currentItem + 1) % notifItems.length;
-            container.style.transition = 'transform 0.8s ease-in-out';
-            container.style.transform = 'translateY(-' + (currentItem * itemHeight) + 'px)';
-        }, 4000);
-    }
-
-    // Add new notification to top of feed
-    function addNotificationToFeed(notif) {
-        notifItems.unshift(notif);
-        if (notifItems.length > 50) notifItems.pop();
-        renderFeed();
-        updateAdminList();
-
-        // Flash effect
-        const container = document.getElementById('liveFeedContainer');
-        if (container) {
-            container.style.boxShadow = '0 0 15px rgba(255,255,255,0.5)';
-            setTimeout(function() {
-                container.style.boxShadow = 'none';
-            }, 1500);
-        }
-    }
-
-    // Remove notification from feed
-    function removeNotificationFromFeed(id) {
-        notifItems = notifItems.filter(function(n) { return n.id !== id; });
-        renderFeed();
-        updateAdminList();
-    }
-
-    // Broadcast notification
-    async function broadcastNotification() {
-        const message = document.getElementById('notifMessage').value.trim();
-        if (!message) {
-            alert('Please enter a notification message.');
-            return;
+    <script>
+        function setFullscreenNav(e) {
+            try { sessionStorage.setItem('fsNav', '1'); } catch(ex) {}
         }
 
-        const priority = document.getElementById('notifPriority').value;
-        const expiryVal = document.getElementById('notifExpiry').value;
-        const expiryMinutes = expiryVal ? parseInt(expiryVal) : null;
+        // ===================== LIVE SCREEN - DOCTOR DAY UNIT =====================
+        var liveScreenTimer = null;
+        var liveScreenIsFullscreen = false;
+        var liveScreenLastContent = '';
 
-        const btn = document.getElementById('btnBroadcast');
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Broadcasting...';
+        function loadLiveScreen() {
+            fetch(getBaseUrl() + '/DoctorDayScreen/GetContent')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data && data.success && data.htmlContent) {
+                        document.getElementById('liveScreenContent').innerHTML = data.htmlContent;
+                        document.getElementById('liveScreenContent').style.display = 'block';
+                        document.getElementById('liveScreenEmpty').style.display = 'none';
+                        if (data.title) document.getElementById('liveScreenTitle').textContent = data.title;
+                        if (data.fileName) {
+                            var fn = document.getElementById('liveScreenFilename');
+                            fn.textContent = data.fileName;
+                            fn.style.display = 'inline';
+                        }
+                        if (data.uploadedAt) {
+                            var d = new Date(data.uploadedAt);
+                            document.getElementById('liveScreenTime').textContent = 'Updated: ' + d.toLocaleString();
+                        }
+                        liveScreenLastContent = data.htmlContent;
+                    } else {
+                        document.getElementById('liveScreenContent').style.display = 'none';
+                        document.getElementById('liveScreenEmpty').style.display = 'flex';
+                    }
+                })
+                .catch(function() {});
+        }
 
-        try {
-            const res = await fetch(getBaseUrl() + '/Dashboard/BroadcastNotification', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: message, priority: priority, expiryMinutes: expiryMinutes })
-            });
-            const result = await res.json();
+        function toggleUploadPanel() {
+            var p = document.getElementById('liveScreenUploadPanel');
+            if (p) p.style.display = p.style.display === 'none' ? 'block' : 'none';
+        }
 
-            if (result.success) {
-                document.getElementById('notifMessage').value = '';
-                document.getElementById('charCount').textContent = '0';
+        function uploadLiveScreenFile(input) {
+            if (!input.files.length) return;
+            var file = input.files[0];
+            var status = document.getElementById('liveScreenUploadStatus');
+            var title = document.getElementById('liveScreenTitleInput').value.trim();
+            status.textContent = 'Uploading...';
 
-                // Add locally + broadcast via SignalR
-                addNotificationToFeed(result.notification);
-                if (typeof chatConnection !== 'undefined' && chatConnection && chatConnection.state === 'Connected') {
-                    chatConnection.invoke('BroadcastNotification', message, priority, result.notification.postedBy)
-                        .catch(function(err) { console.error('SignalR broadcast error:', err); });
-                }
+            var fd = new FormData();
+            fd.append('file', file);
+            fd.append('title', title || 'Doctor Day Unit');
+
+            fetch(getBaseUrl() + '/DoctorDayScreen/Upload', { method: 'POST', body: fd })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.success) {
+                        status.textContent = 'Uploaded successfully!';
+                        status.style.color = '#4ade80';
+                        document.getElementById('liveScreenUploadPanel').style.display = 'none';
+                        document.getElementById('liveScreenTitleInput').value = '';
+                        loadLiveScreen();
+                        setTimeout(function() { status.textContent = ''; status.style.color = ''; }, 3000);
+                    } else {
+                        status.textContent = 'Error: ' + (data.error || 'Unknown');
+                        status.style.color = '#f87171';
+                    }
+                })
+                .catch(function(err) {
+                    status.textContent = 'Network error: ' + err.message;
+                    status.style.color = '#f87171';
+                });
+            input.value = '';
+        }
+
+        function clearLiveScreen() {
+            if (!confirm('Clear the live screen?')) return;
+            fetch(getBaseUrl() + '/DoctorDayScreen/Clear', { method: 'POST' })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.success) {
+                        document.getElementById('liveScreenContent').style.display = 'none';
+                        document.getElementById('liveScreenEmpty').style.display = 'flex';
+                        document.getElementById('liveScreenFilename').style.display = 'none';
+                        document.getElementById('liveScreenTime').textContent = '';
+                        document.getElementById('liveScreenTitle').textContent = 'Doctor Day Unit';
+                    }
+                })
+                .catch(function() {});
+        }
+
+        function toggleLiveScreenFullscreen() {
+            var container = document.getElementById('liveScreenContainer');
+            if (!liveScreenIsFullscreen) {
+                container.classList.add('live-screen-fullscreen');
+                container.requestFullscreen && container.requestFullscreen().catch(function(){});
+                document.getElementById('liveScreenExpandIcon').className = 'fas fa-compress';
+                liveScreenIsFullscreen = true;
             } else {
-                alert(result.message || 'Failed to broadcast.');
+                container.classList.remove('live-screen-fullscreen');
+                if (document.exitFullscreen) document.exitFullscreen().catch(function(){});
+                document.getElementById('liveScreenExpandIcon').className = 'fas fa-expand';
+                liveScreenIsFullscreen = false;
             }
-        } catch (e) {
-            alert('Network error: ' + e.message);
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-broadcast-tower me-2"></i>Broadcast Now';
         }
-    }
 
-    // Delete single notification
-    async function deleteNotification(id) {
-        try {
-            const res = await fetch(getBaseUrl() + '/Dashboard/DeleteNotification', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'id=' + id
-            });
-            const result = await res.json();
-            if (result.success) {
-                removeNotificationFromFeed(id);
-                if (typeof chatConnection !== 'undefined' && chatConnection && chatConnection.state === 'Connected') {
-                    chatConnection.invoke('RemoveNotification', id).catch(function() {});
-                }
+        document.addEventListener('fullscreenchange', function() {
+            if (!document.fullscreenElement && liveScreenIsFullscreen) {
+                document.getElementById('liveScreenContainer').classList.remove('live-screen-fullscreen');
+                document.getElementById('liveScreenExpandIcon').className = 'fas fa-expand';
+                liveScreenIsFullscreen = false;
             }
-        } catch (e) {
-            console.error('Delete error:', e);
-        }
-    }
-
-    // Clear all notifications
-    async function clearAllNotifications() {
-        if (!confirm('Clear all active notifications?')) return;
-        try {
-            const res = await fetch(getBaseUrl() + '/Dashboard/ClearAllNotifications', { method: 'POST' });
-            const result = await res.json();
-            if (result.success) {
-                notifItems = [];
-                renderFeed();
-                updateAdminList();
-            }
-        } catch (e) {
-            console.error('Clear error:', e);
-        }
-    }
-
-    // Refresh admin list
-    function refreshNotifications() {
-        loadNotifications();
-    }
-
-    // Update admin notification list
-    function updateAdminList() {
-        const listEl = document.getElementById('adminNotifList');
-        const countEl = document.getElementById('notifCount');
-        if (!listEl) return;
-        if (countEl) countEl.textContent = notifItems.length;
-
-        if (notifItems.length === 0) {
-            listEl.innerHTML = '<div class="text-center text-muted py-3"><i class="fas fa-bell-slash me-1"></i>No active notifications</div>';
-            return;
-        }
-
-        let html = '';
-        notifItems.forEach(function(n) {
-            const pc = priorityColors[n.priority] || priorityColors['info'];
-            html += '<div class="d-flex align-items-center p-2 border-bottom" style="font-size:13px;">';
-            html += '<i class="fas ' + pc.icon + ' me-2" style="color:' + pc.bg + ';"></i>';
-            html += '<span class="flex-grow-1">' + escapeHtml(n.message) + '</span>';
-            html += '<small class="text-muted me-2">' + n.createdAt + '</small>';
-            html += '<button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteNotification(' + n.id + ')" title="Remove"><i class="fas fa-times"></i></button>';
-            html += '</div>';
         });
-        listEl.innerHTML = html;
-    }
 
-    // Toggle broadcast panel
-    function toggleBroadcastPanel() {
-        const panel = document.getElementById('broadcastPanel');
-        if (panel.style.display === 'none') {
-            panel.style.display = 'block';
-        } else {
-            panel.style.display = 'none';
+        // Auto-refresh live screen every 10 seconds
+        loadLiveScreen();
+        liveScreenTimer = setInterval(loadLiveScreen, 10000);
+
+        // ===================== LIVE NOTIFICATION FEED =====================
+        let notifItems = [];
+        let feedScrollInterval = null;
+        const priorityColors = {
+            'info': { bg: '#0d6efd', icon: 'fa-info-circle' },
+            'success': { bg: '#198754', icon: 'fa-check-circle' },
+            'warning': { bg: '#ffc107', icon: 'fa-exclamation-triangle', text: '#212529' },
+            'danger': { bg: '#dc3545', icon: 'fa-times-circle' }
+        };
+
+        async function loadNotifications() {
+            try {
+                const res = await fetch(getBaseUrl() + '/Dashboard/GetNotifications');
+                const data = await res.json();
+                if (Array.isArray(data)) { notifItems = data; renderFeed(); updateAdminList(); }
+            } catch (e) { console.error('Failed to load notifications:', e); }
         }
-    }
 
-    // Character counter
-    document.getElementById('notifMessage')?.addEventListener('input', function() {
-        document.getElementById('charCount').textContent = this.value.length;
-    });
+        function renderFeed() {
+            const container = document.getElementById('liveFeedItems');
+            if (!container || notifItems.length === 0) return;
+            let html = '';
+            notifItems.forEach(function(n) {
+                const pc = priorityColors[n.priority] || priorityColors['info'];
+                const textColor = pc.text ? pc.text : '#fff';
+                html += '<div class="d-flex align-items-center py-1 px-3" style="min-height:36px;">';
+                html += '<i class="fas ' + pc.icon + ' me-2" style="color:' + pc.bg + ';"></i>';
+                html += '<span class="flex-grow-1 ticker-text">' + escapeHtml(n.message) + '</span>';
+                html += '<small style="color:#aaa; font-size:10px;" class="ms-2">' + n.createdAt + '</small></div>';
+            });
+            container.innerHTML = html;
+            if (notifItems.length > 1) startFeedScroll();
+        }
 
-    // Helper: escape HTML
-    function escapeHtml(str) {
-        if (!str) return '';
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
-    }
+        function startFeedScroll() {
+            if (feedScrollInterval) clearInterval(feedScrollInterval);
+            const container = document.getElementById('liveFeedItems');
+            if (!container) return;
+            let idx = 0;
+            feedScrollInterval = setInterval(function() {
+                if (notifItems.length <= 1) return;
+                idx = (idx + 1) % notifItems.length;
+                container.style.transition = 'transform 0.8s ease-in-out';
+                container.style.transform = 'translateY(-' + (idx * 36) + 'px)';
+            }, 4000);
+        }
 
-    // ===================== SIGNALR: Live Notification Listener =====================
-    // Listen for notifications pushed by other admins via SignalR
-    // (connection is established in _Layout.cshtml site.js for chat)
-    function setupNotificationListener() {
-        if (typeof chatConnection !== 'undefined' && chatConnection) {
-            chatConnection.on('ReceiveLiveNotification', function(notif) {
-                // Only add if not already in list (avoid duplicate from self-broadcast)
-                if (!notifItems.find(function(n) { return n.id === notif.id; })) {
-                    addNotificationToFeed(notif);
+        function addNotificationToFeed(notif) { notifItems.unshift(notif); if (notifItems.length > 50) notifItems.pop(); renderFeed(); updateAdminList(); }
+        function removeNotificationFromFeed(id) { notifItems = notifItems.filter(function(n) { return n.id !== id; }); renderFeed(); updateAdminList(); }
+
+        async function broadcastNotification() {
+            const message = document.getElementById('notifMessage').value.trim();
+            if (!message) return;
+            const priority = document.getElementById('notifPriority').value;
+            const expiryVal = document.getElementById('notifExpiry').value;
+            const btn = document.getElementById('btnBroadcast');
+            btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            try {
+                const res = await fetch(getBaseUrl() + '/Dashboard/BroadcastNotification', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message, priority: priority, expiryMinutes: expiryVal ? parseInt(expiryVal) : null })
+                });
+                const result = await res.json();
+                if (result.success) {
+                    document.getElementById('notifMessage').value = '';
+                    document.getElementById('charCount').textContent = '0';
+                    addNotificationToFeed(result.notification);
+                    if (typeof chatConnection !== 'undefined' && chatConnection && chatConnection.state === 'Connected')
+                        chatConnection.invoke('BroadcastNotification', message, priority, result.notification.postedBy).catch(function(){});
                 }
-            });
-            chatConnection.on('RemoveLiveNotification', function(notifId) {
-                removeNotificationFromFeed(notifId);
-            });
-        } else {
-            // Connection not ready yet, retry
-            setTimeout(setupNotificationListener, 1000);
+            } catch (e) { alert('Network error'); }
+            finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-broadcast-tower me-1"></i>Broadcast'; }
         }
-    }
 
-    // ===================== INIT =====================
-    document.addEventListener('DOMContentLoaded', function() {
-        loadNotifications();
-        // Delay SignalR listener setup to ensure connection is ready
-        setTimeout(setupNotificationListener, 2000);
-    });
-</script>
+        async function deleteNotification(id) {
+            try {
+                const res = await fetch(getBaseUrl() + '/Dashboard/DeleteNotification', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'id=' + id });
+                const result = await res.json();
+                if (result.success) {
+                    removeNotificationFromFeed(id);
+                    if (typeof chatConnection !== 'undefined' && chatConnection && chatConnection.state === 'Connected')
+                        chatConnection.invoke('RemoveNotification', id).catch(function(){});
+                }
+            } catch (e) {}
+        }
+
+        async function clearAllNotifications() {
+            if (!confirm('Clear all?')) return;
+            try {
+                const res = await fetch(getBaseUrl() + '/Dashboard/ClearAllNotifications', { method: 'POST' });
+                const result = await res.json();
+                if (result.success) { notifItems = []; renderFeed(); updateAdminList(); }
+            } catch (e) {}
+        }
+
+        function refreshNotifications() { loadNotifications(); }
+
+        function updateAdminList() {
+            const listEl = document.getElementById('adminNotifList');
+            const countEl = document.getElementById('notifCount');
+            if (!listEl) return;
+            if (countEl) countEl.textContent = notifItems.length;
+            if (notifItems.length === 0) { listEl.innerHTML = '<div class="text-center text-muted py-2" style="font-size:12px;">No active notifications</div>'; return; }
+            let html = '';
+            notifItems.forEach(function(n) {
+                const pc = priorityColors[n.priority] || priorityColors['info'];
+                html += '<div class="d-flex align-items-center p-1 border-bottom" style="font-size:12px;">';
+                html += '<i class="fas ' + pc.icon + ' me-2" style="color:' + pc.bg + ';"></i>';
+                html += '<span class="flex-grow-1">' + escapeHtml(n.message) + '</span>';
+                html += '<small class="text-muted me-1">' + n.createdAt + '</small>';
+                html += '<button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="deleteNotification(' + n.id + ')" style="font-size:10px;"><i class="fas fa-times"></i></button></div>';
+            });
+            listEl.innerHTML = html;
+        }
+
+        function toggleBroadcastPanel() {
+            var p = document.getElementById('broadcastPanel');
+            p.style.display = p.style.display === 'none' ? 'block' : 'none';
+        }
+
+        document.getElementById('notifMessage')?.addEventListener('input', function() {
+            document.getElementById('charCount').textContent = this.value.length;
+        });
+
+        function escapeHtml(str) { if (!str) return ''; var d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+
+        function setupNotificationListener() {
+            if (typeof chatConnection !== 'undefined' && chatConnection) {
+                chatConnection.on('ReceiveLiveNotification', function(notif) {
+                    if (!notifItems.find(function(n) { return n.id === notif.id; })) addNotificationToFeed(notif);
+                });
+                chatConnection.on('RemoveLiveNotification', function(notifId) { removeNotificationFromFeed(notifId); });
+            } else { setTimeout(setupNotificationListener, 1000); }
+        }
+
+        // ===================== 3D TILT EFFECT =====================
+        document.addEventListener('DOMContentLoaded', function() {
+            loadNotifications();
+            setTimeout(setupNotificationListener, 2000);
+            document.querySelectorAll('.module-card').forEach(function(card) {
+                card.addEventListener('mousemove', function(e) {
+                    var rect = card.getBoundingClientRect();
+                    var x = e.clientX - rect.left;
+                    var y = e.clientY - rect.top;
+                    var rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -8;
+                    var rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 8;
+                    card.style.transform = 'perspective(800px) rotateX(' + rotateX + 'deg) rotateY(' + rotateY + 'deg) scale(1.03)';
+                });
+                card.addEventListener('mouseleave', function() {
+                    card.style.transform = 'perspective(800px) rotateX(0) rotateY(0) scale(1)';
+                });
+            });
+        });
+    </script>
+
+    <style>
+        /* ==================== LIVE SCREEN - DOCTOR DAY UNIT ==================== */
+        .live-screen-container {
+            border-radius: 16px;
+            overflow: hidden;
+            background: linear-gradient(135deg,#0a0e1a,#111827,#0f172a);
+            border: 1px solid rgba(99,102,241,0.3);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4),0 0 0 1px rgba(99,102,241,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .live-screen-fullscreen {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 999999 !important;
+            border-radius: 0 !important;
+            border: none !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+
+            .live-screen-fullscreen .live-screen-body {
+                flex: 1 !important;
+                max-height: calc(100vh - 100px) !important;
+            }
+
+        .live-screen-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 16px;
+            background: linear-gradient(90deg,rgba(99,102,241,0.15),rgba(15,23,42,0.9));
+            border-bottom: 1px solid rgba(99,102,241,0.2);
+        }
+
+        .live-screen-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: liveDotPulse 1.5s infinite;
+            box-shadow: 0 0 8px rgba(34,197,94,0.6);
+        }
+
+        @@keyframes liveDotPulse {
+            0%, 100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.5;
+                transform: scale(1.3);
+            }
+        }
+
+        .live-screen-badge {
+            background: linear-gradient(135deg,#ef4444,#dc2626);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 800;
+            padding: 2px 10px;
+            border-radius: 20px;
+            letter-spacing: 2px;
+            animation: liveBadgePulse 2s infinite;
+        }
+
+        @@keyframes liveBadgePulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(239,68,68,0.5);
+            }
+
+            50% {
+                box-shadow: 0 0 0 6px rgba(239,68,68,0);
+            }
+        }
+
+        .live-screen-title {
+            color: #e2e8f0;
+            font-size: 1rem;
+            font-weight: 700;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+        }
+
+        .live-screen-filename {
+            color: #94a3b8;
+            font-size: 0.75rem;
+            font-style: italic;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .live-screen-time {
+            color: #64748b;
+            font-size: 0.7rem;
+        }
+
+        .live-screen-btn {
+            background: rgba(255,255,255,0.08) !important;
+            border: 1px solid rgba(255,255,255,0.15) !important;
+            color: #cbd5e1 !important;
+            border-radius: 8px !important;
+            font-size: 0.8rem !important;
+            padding: 4px 10px !important;
+            transition: all 0.2s !important;
+        }
+
+            .live-screen-btn:hover {
+                background: rgba(99,102,241,0.2) !important;
+                border-color: rgba(99,102,241,0.4) !important;
+                color: #fff !important;
+            }
+
+        .live-screen-upload-panel {
+            background: rgba(15,23,42,0.8);
+            border-bottom: 1px solid rgba(99,102,241,0.15);
+        }
+
+        .live-screen-body {
+            max-height: 320px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 16px 20px;
+            background: rgba(15,23,42,0.6);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(99,102,241,0.3) transparent;
+        }
+
+            .live-screen-body::-webkit-scrollbar {
+                width: 6px;
+            }
+
+            .live-screen-body::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            .live-screen-body::-webkit-scrollbar-thumb {
+                background: rgba(99,102,241,0.3);
+                border-radius: 3px;
+            }
+
+        .live-screen-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 150px;
+            color: #475569;
+        }
+
+        .live-screen-body table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        .live-screen-body h4 {
+            margin: 8px 0 4px 0;
+            font-size: 0.95rem;
+        }
+
+        /* ==================== RESPONSIVE ==================== */
+        @@media (max-width:768px) {
+            .live-screen-header {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .live-screen-body {
+                max-height: 250px;
+                padding: 12px;
+            }
+
+            .live-screen-title {
+                font-size: 0.9rem;
+            }
+
+            .live-screen-filename {
+                display: none !important;
+            }
+        }
+
+        /* Make stat chips, cards, and overview cards semi-transparent for 3D depth */
+        .notif-ticker {
+            background: rgba(15,23,42,0.85) !important;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-color: rgba(51,65,85,0.6) !important;
+        }
+
+        .stat-chip {
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+
+        .dash-mini-card {
+            background: rgba(255,255,255,0.88) !important;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-color: rgba(255,255,255,0.2) !important;
+        }
+
+        .dash-broadcast-card {
+            background: rgba(30,41,59,0.9) !important;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        .module-grid-header span {
+            color: rgba(148,163,184,0.9);
+        }
+
+        .module-grid-header::after {
+            background: linear-gradient(90deg,rgba(148,163,184,0.3),transparent);
+        }
+
+        /* ==================== NOTIFICATION TICKER ==================== */
+        .notif-ticker {
+            height: 44px;
+            border-radius: 12px;
+            background: linear-gradient(135deg,#0f172a,#1e293b);
+            border: 1px solid #334155;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+
+        .ticker-live-badge {
+            background: #ef4444;
+            color: #fff;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 20px;
+            animation: tickerPulse 1.5s infinite;
+            letter-spacing: 1px;
+        }
+
+        .ticker-text {
+            color: #cbd5e1;
+            font-size: 13px;
+        }
+
+        @@keyframes tickerPulse {
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.6;
+            }
+        }
+
+        /* ==================== STATS CHIPS ==================== */
+        .stats-row {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .stat-chip {
+            flex: 1;
+            min-width: 130px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: 14px;
+            color: #fff;
+            text-decoration: none;
+            transition: transform 0.25s,box-shadow 0.25s;
+            cursor: default;
+        }
+
+            .stat-chip:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 8px 25px rgba(0,0,0,0.15);
+            }
+
+            .stat-chip i {
+                font-size: 1.4rem;
+                opacity: 0.9;
+            }
+
+        .stat-chip-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-chip-num {
+            font-size: 1.3rem;
+            font-weight: 800;
+            line-height: 1.1;
+        }
+
+        .stat-chip-label {
+            font-size: 0.7rem;
+            opacity: 0.85;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-chip-blue {
+            background: linear-gradient(135deg,#3b82f6,#2563eb);
+            box-shadow: 0 4px 12px rgba(59,130,246,0.3);
+        }
+
+        .stat-chip-green {
+            background: linear-gradient(135deg,#22c55e,#16a34a);
+            box-shadow: 0 4px 12px rgba(34,197,94,0.3);
+        }
+
+        .stat-chip-orange {
+            background: linear-gradient(135deg,#f59e0b,#d97706);
+            box-shadow: 0 4px 12px rgba(245,158,11,0.3);
+        }
+
+        .stat-chip-cyan {
+            background: linear-gradient(135deg,#06b6d4,#0891b2);
+            box-shadow: 0 4px 12px rgba(6,182,212,0.3);
+        }
+
+        .stat-chip-emerald {
+            background: linear-gradient(135deg,#10b981,#059669);
+            box-shadow: 0 4px 12px rgba(16,185,129,0.3);
+        }
+
+        .stat-chip-rose {
+            background: linear-gradient(135deg,#f43f5e,#e11d48);
+            box-shadow: 0 4px 12px rgba(244,63,94,0.3);
+        }
+
+        /* ==================== 3D MODULE CARDS ==================== */
+        .module-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill,minmax(280px,1fr));
+            gap: 20px;
+        }
+
+        .module-grid-header {
+            grid-column: 1/-1;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 4px 4px;
+            margin-top: 8px;
+        }
+
+            .module-grid-header span {
+                font-size: 0.95rem;
+                font-weight: 700;
+                color: #475569;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+            }
+
+            .module-grid-header::after {
+                content: '';
+                flex: 1;
+                height: 1px;
+                background: linear-gradient(90deg,#cbd5e1,transparent);
+            }
+
+        .module-card {
+            position: relative;
+            display: block;
+            text-decoration: none;
+            border-radius: 18px;
+            background: linear-gradient(135deg,var(--c1),var(--c2));
+            padding: 2px;
+            transition: transform 0.35s cubic-bezier(0.25,0.46,0.45,0.94),box-shadow 0.35s;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.12),0 2px 6px rgba(0,0,0,0.08);
+            transform-style: preserve-3d;
+            will-change: transform;
+        }
+
+            .module-card:hover {
+                box-shadow: 0 20px 40px rgba(0,0,0,0.2),0 0 30px rgba(0,0,0,0.08);
+            }
+
+        .module-card-glow {
+            position: absolute;
+            inset: -2px;
+            border-radius: 20px;
+            background: linear-gradient(135deg,var(--c1),var(--c2));
+            opacity: 0;
+            filter: blur(20px);
+            transition: opacity 0.4s;
+            z-index: -1;
+        }
+
+        .module-card:hover .module-card-glow {
+            opacity: 0.5;
+        }
+
+        .module-card-inner {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 22px 24px;
+            background: rgba(255,255,255,0.12);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.18);
+        }
+
+        .module-card-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            background: rgba(255,255,255,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: inset 0 2px 4px rgba(255,255,255,0.1),0 4px 12px rgba(0,0,0,0.15);
+            transition: transform 0.3s,background 0.3s;
+        }
+
+        .module-card:hover .module-card-icon {
+            transform: scale(1.1) rotate(-5deg);
+            background: rgba(255,255,255,0.3);
+        }
+
+        .module-card-icon i {
+            font-size: 1.5rem;
+            color: #fff;
+        }
+
+        .module-card-body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .module-card-title {
+            color: #fff;
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin: 0 0 3px 0;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.2);
+        }
+
+        .module-card-desc {
+            color: rgba(255,255,255,0.8);
+            font-size: 0.78rem;
+            margin: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .module-card-arrow {
+            color: rgba(255,255,255,0.7);
+            font-size: 1.1rem;
+            transition: transform 0.3s,opacity 0.3s;
+            flex-shrink: 0;
+        }
+
+        .module-card:hover .module-card-arrow {
+            transform: translateX(4px);
+            opacity: 1;
+            color: #fff;
+        }
+
+        /* ==================== MINI OVERVIEW CARDS ==================== */
+        .dash-mini-card {
+            background: #fff;
+            border-radius: 14px;
+            border: 1px solid #e5e7eb;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+            overflow: hidden;
+            height: 100%;
+        }
+
+        .dash-mini-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: linear-gradient(135deg,#f8fafc,#f1f5f9);
+            border-bottom: 1px solid #e5e7eb;
+            font-weight: 700;
+            font-size: 0.85rem;
+            color: #334155;
+        }
+
+        .dash-mini-link {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #6366f1;
+            text-decoration: none;
+        }
+
+            .dash-mini-link:hover {
+                color: #4f46e5;
+                text-decoration: underline;
+            }
+
+        .dash-mini-body {
+            padding: 8px 0;
+        }
+
+        .dash-mini-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 16px;
+            font-size: 0.82rem;
+            transition: background 0.15s;
+        }
+
+            .dash-mini-row:hover {
+                background: #f8fafc;
+            }
+
+        .dash-mini-name {
+            color: #475569;
+        }
+
+        .dash-mini-progress {
+            font-weight: 700;
+            font-size: 0.78rem;
+            color: var(--prog-color,#3b82f6);
+            min-width: 36px;
+            text-align: right;
+        }
+
+        /* ==================== BROADCAST CARD ==================== */
+        .dash-broadcast-card {
+            background: linear-gradient(135deg,#1e293b,#0f172a);
+            border-radius: 14px;
+            border: 1px solid #334155;
+            overflow: hidden;
+        }
+
+            .dash-broadcast-card .dash-mini-header {
+                background: transparent;
+                border-bottom: 1px solid #334155;
+                color: #e2e8f0;
+            }
+
+            .dash-broadcast-card .form-control, .dash-broadcast-card .form-select {
+                background: #1e293b;
+                border-color: #475569;
+                color: #e2e8f0;
+                font-size: 0.82rem;
+            }
+
+                .dash-broadcast-card .form-control::placeholder {
+                    color: #64748b;
+                }
+
+        /* ==================== RESPONSIVE ==================== */
+        @@media (max-width:768px) {
+            .stats-row {
+                gap: 8px;
+            }
+
+            .stat-chip {
+                min-width: 110px;
+                padding: 10px 12px;
+            }
+
+            .stat-chip-num {
+                font-size: 1.1rem;
+            }
+
+            .module-grid {
+                grid-template-columns: repeat(auto-fill,minmax(240px,1fr));
+                gap: 14px;
+            }
+
+            .module-card-inner {
+                padding: 16px 18px;
+            }
+
+            .module-card-icon {
+                width: 46px;
+                height: 46px;
+                border-radius: 12px;
+            }
+
+                .module-card-icon i {
+                    font-size: 1.2rem;
+                }
+
+            .module-card-title {
+                font-size: 0.95rem;
+            }
+        }
+
+        @@media (max-width:480px) {
+            .module-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
 }

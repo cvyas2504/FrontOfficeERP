@@ -41,10 +41,11 @@ namespace FrontOfficeERP.Controllers
         [Authorize]
         public async Task<IActionResult> Index()
         {
-            var vm = new DashboardViewModel
+            var vm = new FrontOfficeERP.Models.DashboardViewModel
             {
-                TotalEmployees = await _context.Employees.CountAsync(e => e.IsActive),
+                TotalEmployees = await _context.Employees.CountAsync(),
                 ActiveEmployees = await _context.Employees.CountAsync(e => e.IsActive),
+                InactiveEmployees = await _context.Employees.CountAsync(e => !e.IsActive),
                 TotalTasks = await _context.TaskAssignments.CountAsync(),
                 PendingTasks = await _context.TaskAssignments.CountAsync(t => t.Status == "Pending"),
                 InProgressTasks = await _context.TaskAssignments.CountAsync(t => t.Status == "InProgress"),
@@ -67,7 +68,9 @@ namespace FrontOfficeERP.Controllers
                     .ToListAsync()
             };
 
-            ViewBag.IsAdmin = _authService.IsAdmin();
+            var modList = _authService.GetAccessibleModules();
+            ViewData["IsAdmin"] = _authService.IsAdmin();
+            ViewData["AccessibleModules"] = modList;
             return View(vm);
         }
 

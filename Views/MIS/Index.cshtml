@@ -29,7 +29,7 @@
         <div class="card bg-primary text-white shadow-sm">
             <div class="card-body text-center p-3">
                 <i class="fas fa-money-bill-wave fa-2x mb-2"></i>
-                <h5>₹@todayTotal.ToString("N0")</h5>
+                <h5>@todayTotal.ToString("N0")</h5>
                 <small>Today Net Amount</small>
             </div>
         </div>
@@ -38,62 +38,89 @@
         <div class="card bg-success text-white shadow-sm">
             <div class="card-body text-center p-3">
                 <i class="fas fa-coins fa-2x mb-2"></i>
-                <h5>₹@todayNetCash.ToString("N0")</h5>
+                <h5>@todayNetCash.ToString("N0")</h5>
                 <small>Today Net Cash</small>
             </div>
         </div>
+    </div>
     <div class="col-xl-2 col-md-4 mb-3">
         <div class="card bg-warning text-white shadow-sm">
             <div class="card-body text-center p-3">
                 <i class="fas fa-balance-scale fa-2x mb-2"></i>
-                <h5>₹@todayBalance.ToString("N0")</h5>
+                <h5>@todayBalance.ToString("N0")</h5>
                 <small>Today Balance</small>
             </div>
         </div>
+    </div>
     <div class="col-xl-2 col-md-4 mb-3">
         <div class="card bg-info text-white shadow-sm">
             <div class="card-body text-center p-3">
                 <i class="fas fa-calendar-check fa-2x mb-2"></i>
-                <h5>₹@monthTotal.ToString("N0")</h5>
+                <h5>@monthTotal.ToString("N0")</h5>
                 <small>Month Net Amount</small>
             </div>
         </div>
+    </div>
     <div class="col-xl-2 col-md-4 mb-3">
         <div class="card border-success shadow-sm">
             <div class="card-header bg-success text-white py-1"><small>Month Net Cash</small></div>
-            <div class="card-body text-center p-2"><h5 class="text-success mb-0">₹@monthNetCash.ToString("N0")</h5></div>
+            <div class="card-body text-center p-2"><h5 class="text-success mb-0">@monthNetCash.ToString("N0")</h5></div>
         </div>
+    </div>
     <div class="col-xl-2 col-md-4 mb-3">
         <div class="card border-warning shadow-sm">
             <div class="card-header bg-warning text-dark py-1"><small>Month Balance</small></div>
-            <div class="card-body text-center p-2"><h5 class="text-warning mb-0">₹@monthBalance.ToString("N0")</h5></div>
+            <div class="card-body text-center p-2"><h5 class="text-warning mb-0">@monthBalance.ToString("N0")</h5></div>
         </div>
+    </div>
 </div>
 
-<!-- OPD / IPD / TPA -->
+<!-- OPD / IPD / TPA / Online -->
 <div class="row mb-4">
     <div class="col-md-3 mb-3">
         <div class="card border-primary shadow-sm">
             <div class="card-header bg-primary text-white py-2"><i class="fas fa-hospital me-2"></i>NET OPD Cash (Month)</div>
-            <div class="card-body text-center"><h4 class="text-primary">₹@monthOpdCash.ToString("N2")</h4></div>
+            <div class="card-body text-center"><h4 class="text-primary">@monthOpdCash.ToString("N2")</h4></div>
         </div>
     </div>
     <div class="col-md-3 mb-3">
         <div class="card border-success shadow-sm">
             <div class="card-header bg-success text-white py-2"><i class="fas fa-bed me-2"></i>NET IPD Cash (Month)</div>
-            <div class="card-body text-center"><h4 class="text-success">₹@monthIpdCash.ToString("N2")</h4></div>
+            <div class="card-body text-center"><h4 class="text-success">@monthIpdCash.ToString("N2")</h4></div>
         </div>
     </div>
     <div class="col-md-3 mb-3">
         <div class="card border-info shadow-sm">
             <div class="card-header bg-info text-white py-2"><i class="fas fa-credit-card me-2"></i>Card/Paytm (Month)</div>
-            <div class="card-body text-center"><h4 class="text-info">₹@monthCard.ToString("N2")</h4></div>
+            <div class="card-body text-center"><h4 class="text-info">@monthCard.ToString("N2")</h4></div>
         </div>
     </div>
     <div class="col-md-3 mb-3">
         <div class="card border-warning shadow-sm">
             <div class="card-header bg-warning text-dark py-2"><i class="fas fa-mobile-alt me-2"></i>Online/Transfer (Month)</div>
-            <div class="card-body text-center"><h4 class="text-warning">₹@monthOnline.ToString("N2")</h4></div>
+            <div class="card-body text-center"><h4 class="text-warning">@monthOnline.ToString("N2")</h4></div>
+        </div>
+    </div>
+</div>
+
+<!-- TPA & Month Stats Row -->
+<div class="row mb-4">
+    <div class="col-md-4 mb-3">
+        <div class="card border-danger shadow-sm">
+            <div class="card-header bg-danger text-white py-2"><i class="fas fa-shield-alt me-2"></i>TPA Amount (Month)</div>
+            <div class="card-body text-center"><h4 class="text-danger">@monthTpa.ToString("N2")</h4></div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card border-dark shadow-sm">
+            <div class="card-header bg-dark text-white py-2"><i class="fas fa-calendar-alt me-2"></i>Reporting Days</div>
+            <div class="card-body text-center"><h4 class="text-dark">@monthDays</h4></div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-3">
+        <div class="card border-primary shadow-sm">
+            <div class="card-header bg-primary text-white py-2"><i class="fas fa-chart-line me-2"></i>Avg Per Day</div>
+            <div class="card-body text-center"><h4 class="text-primary">@(monthDays > 0 ? (monthTotal / monthDays).ToString("N2") : "0.00")</h4></div>
         </div>
     </div>
 </div>
@@ -114,7 +141,7 @@
     <!-- Payment Mode Breakdown -->
     <div class="col-lg-4 mb-4">
         <div class="card shadow-sm">
-            <div class="card-header bg-primary text-white"><i class="fas fa-pie-chart me-2"></i>Payment Modes (Month)</div>
+            <div class="card-header bg-primary text-white"><i class="fas fa-chart-pie me-2"></i>Payment Modes (Month)</div>
             <div class="card-body">
                 @if (payment != null)
                 {
@@ -142,7 +169,7 @@
                     {
                         var pct = total > 0 ? (m.Value / total * 100) : 0;
                         <div class="mb-3">
-                            <div class="d-flex justify-content-between"><small>@m.Name</small><small>₹@m.Value.ToString("N2") (@pct.ToString("F1")%)</small></div>
+                            <div class="d-flex justify-content-between"><small>@m.Name</small><small>@m.Value.ToString("N2") (@pct.ToString("F1")%)</small></div>
                             <div class="progress" style="height:8px;"><div class="progress-bar bg-@m.Color" style="width:@pct%"></div></div>
                         </div>
                     }
@@ -153,7 +180,7 @@
 </div>
 
 <!-- Top Staff -->
-<div class="row">
+<div class="row mb-4">
     <div class="col-lg-6 mb-4">
         <div class="card shadow-sm">
             <div class="card-header bg-success text-white"><i class="fas fa-trophy me-2"></i>Staff Collections (Month)</div>
@@ -170,7 +197,7 @@
                                     var name = (string)(s?.GetType().GetProperty("StaffName")?.GetValue(s) ?? "");
                                     var staffTotal = (decimal)(s?.GetType().GetProperty("Total")?.GetValue(s) ?? 0m);
                                     var badge = rank <= 3 ? "bg-warning text-dark" : "bg-secondary";
-                                    <tr><td><span class="badge @badge">@rank</span></td><td>@name</td><td class="text-end fw-bold">₹@staffTotal.ToString("N2")</td></tr>
+                                    <tr><td><span class="badge @badge">@rank</span></td><td>@name</td><td class="text-end fw-bold">@staffTotal.ToString("N2")</td></tr>
                                     rank++;
                                 }
                             }
@@ -184,15 +211,33 @@
             </div>
         </div>
     </div>
+
+    <!-- Daily OPD vs IPD Breakdown -->
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-info text-white"><i class="fas fa-chart-area me-2"></i>Daily OPD vs IPD Trend</div>
+            <div class="card-body">
+                <div style="height:280px; overflow-x:auto;">
+                    <canvas id="opdIpdChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
     const dailyData = @Html.Raw(JsonSerializer.Serialize(ViewBag.DailyData ?? new List<object>()));
-    const labels = dailyData.map(d => new Date(d.entryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }));
+    const labels = dailyData.map(d => {
+        const dt = new Date(d.entryDate);
+        return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    });
     const values = dailyData.map(d => d.total);
+    const opdValues = dailyData.map(d => d.opdCash);
+    const ipdValues = dailyData.map(d => d.ipdCash);
 
+    // Daily Collection Bar Chart
     new Chart(document.getElementById('dailyChart'), {
         type: 'bar',
         data: {
@@ -210,10 +255,47 @@
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-                y: { beginAtZero: true, ticks: { callback: v => '₹' + v.toLocaleString() } },
+                y: { beginAtZero: true, ticks: { callback: v => v.toLocaleString() } },
                 x: { ticks: { maxRotation: 45 } }
             }
         }
     });
+
+    // OPD vs IPD Line Chart
+    if (opdValues.length > 0) {
+        new Chart(document.getElementById('opdIpdChart'), {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'OPD Cash',
+                        data: opdValues,
+                        borderColor: 'rgba(13, 110, 253, 1)',
+                        backgroundColor: 'rgba(13, 110, 253, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    },
+                    {
+                        label: 'IPD Cash',
+                        data: ipdValues,
+                        borderColor: 'rgba(25, 135, 84, 1)',
+                        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                        fill: true,
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'top' } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: v => v.toLocaleString() } },
+                    x: { ticks: { maxRotation: 45 } }
+                }
+            }
+        });
+    }
 </script>
 }

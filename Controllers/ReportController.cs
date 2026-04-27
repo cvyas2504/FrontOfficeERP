@@ -18,16 +18,18 @@ namespace FrontOfficeERP.Controllers
         }
 
         // ==================== REPORT INDEX ====================
-        public IActionResult Index()
+        public async Task<IActionResult> Index()
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
             return View();
         }
 
         // ==================== 1. DAILY CASH SUMMARY ====================
         public async Task<IActionResult> DailyCashSummary(DateTime? startDate, DateTime? endDate)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
 
             var today = DateTime.Today;
             var start = startDate ?? today;
@@ -91,7 +93,8 @@ namespace FrontOfficeERP.Controllers
         // ==================== 2. COMPANY OUTSTANDING ====================
         public async Task<IActionResult> CompanyOutstanding(DateTime? startDate, DateTime? endDate)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
 
             var today = DateTime.Today;
             var start = startDate ?? new DateTime(today.Year, today.Month, 1);
@@ -138,7 +141,8 @@ namespace FrontOfficeERP.Controllers
         // ==================== 3. STAFF DENOMINATION ====================
         public async Task<IActionResult> StaffDenomination(DateTime? startDate, DateTime? endDate)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
 
             var today = DateTime.Today;
             var start = startDate ?? today;
@@ -186,7 +190,8 @@ namespace FrontOfficeERP.Controllers
         // ==================== 4. CASH CENTER ====================
         public async Task<IActionResult> CashCenter(DateTime? startDate, DateTime? endDate)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
 
             var today = DateTime.Today;
             var start = startDate ?? today;
@@ -238,19 +243,20 @@ namespace FrontOfficeERP.Controllers
         // ==================== 5. COMPANY MASTER REPORT ====================
         public async Task<IActionResult> CompanyMasterReport()
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
-            var companies = await _context.CompanyMasters.OrderBy(c => c.SortOrder).ThenBy(c => c.CompanyName).ToListAsync();
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
+            var companies = await _context.CompanyMasters.OrderBy(c => c.CompanyName).ToListAsync();
             ViewBag.ReportTitle = "Company Master Report";
             ViewBag.Companies = companies;
-            ViewBag.TotalActive = companies.Count(c => c.IsActive);
-            ViewBag.TotalInactive = companies.Count(c => !c.IsActive);
+            ViewBag.TotalCompanies = companies.Count;
             return View();
         }
 
         // ==================== 6. USER / EMPLOYEE REPORT ====================
         public async Task<IActionResult> UserEmployeeReport()
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
             var users = await _context.Users
                 .Include(u => u.Employee).ThenInclude(e => e!.DutyShift)
                 .Include(u => u.ModuleAccesses)
@@ -279,7 +285,8 @@ namespace FrontOfficeERP.Controllers
         // ==================== 7. MONTHLY COLLECTION ====================
         public async Task<IActionResult> MonthlyCollection(int? year, int? month)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
 
             var today = DateTime.Today;
             var selectedYear = year ?? today.Year;
@@ -324,7 +331,8 @@ namespace FrontOfficeERP.Controllers
         // ==================== 8. SECTION E DETAILED ====================
         public async Task<IActionResult> SectionEDetailed(DateTime? startDate, DateTime? endDate)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
 
             var today = DateTime.Today;
             var start = startDate ?? new DateTime(today.Year, today.Month, 1);
@@ -382,7 +390,8 @@ namespace FrontOfficeERP.Controllers
         // ==================== 9. TRANSACTION DETAIL ====================
         public async Task<IActionResult> TransactionDetail(DateTime? date)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
             var selectedDate = date ?? DateTime.Today;
             var report = await _context.CashReports
                 .Include(r => r.Transactions!.OrderBy(t => t.RowOrder))
@@ -400,7 +409,8 @@ namespace FrontOfficeERP.Controllers
         // ==================== 10. PAYMENT MODE ANALYSIS ====================
         public async Task<IActionResult> PaymentModeAnalysis(DateTime? startDate, DateTime? endDate)
         {
-            if (!_authService.HasModuleAccess("Report")) return RedirectToAction("AccessDenied", "Account");
+            if (!await _authService.HasModuleAccessAsync("Report", "View"))
+                return RedirectToAction("AccessDenied", "Account");
 
             var today = DateTime.Today;
             var start = startDate ?? new DateTime(today.Year, today.Month, 1);

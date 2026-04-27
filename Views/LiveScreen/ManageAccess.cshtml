@@ -1,0 +1,153 @@
+@{
+    ViewData["Title"] = "Manage Live Screen Access";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-4">
+    <div class="row">
+        <!-- Grant Access Panel -->
+        <div class="col-md-5 mb-4">
+            <div class="card border-0" style="background:rgba(30,41,59,0.7);">
+                <div class="card-body p-4">
+                    <h5 style="color:#e2e8f0;font-weight:700;">
+                        <i class="fas fa-user-plus me-2" style="color:#818cf8;"></i>Grant Upload Access
+                    </h5>
+                    <p style="color:#64748b;font-size:0.85rem;" class="mb-3">Select a user to give them Live Screen upload permission</p>
+
+                    <div class="mb-3">
+                        <label style="color:#94a3b8;font-size:0.85rem;" class="form-label">Select User</label>
+                        <select id="userSelect" class="form-control" style="background:rgba(15,23,42,0.8);border:1px solid rgba(100,116,139,0.3);color:#e2e8f0;">
+                            <option value="">-- Loading users... --</option>
+                        </select>
+                    </div>
+
+                    <button id="grantBtn" class="btn w-100 py-2" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;font-weight:600;border:none;">
+                        <i class="fas fa-key me-2"></i>Grant Access
+                    </button>
+
+                    <div id="grantMsg" style="display:none;" class="mt-2 p-2 rounded text-center"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Access List -->
+        <div class="col-md-7">
+            <div class="card border-0" style="background:rgba(30,41,59,0.7);">
+                <div class="card-body p-4">
+                    <h5 style="color:#e2e8f0;font-weight:700;">
+                        <i class="fas fa-users-cog me-2" style="color:#818cf8;"></i>Users with Upload Access
+                    </h5>
+                    <hr style="border-color:rgba(100,116,139,0.2);">
+                    <div id="accessList">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const userSelect = document.getElementById('userSelect');
+    const grantBtn = document.getElementById('grantBtn');
+    const grantMsg = document.getElementById('grantMsg');
+    const accessList = document.getElementById('accessList');
+
+    // Load users
+    async function loadUsers() {
+        try {
+            const res = await fetch('/LiveScreen/GetUsersList');
+            const data = await res.json();
+            if (data && data.length > 0) {
+                userSelect.innerHTML = '<option value="">-- Select User --</option>';
+                data.forEach(u => {
+                    userSelect.innerHTML += '<option value="' + u.id + '" data-name="' + u.name + '">' + u.name + ' (' + u.id + ')</option>';
+                });
+            } else {
+                userSelect.innerHTML = '<option value="">-- No users found --</option>';
+            }
+        } catch {
+            userSelect.innerHTML = '<option value="">-- Error loading --</option>';
+        }
+    }
+    loadUsers();
+
+    // Grant access
+    grantBtn.addEventListener('click', async () => {
+        const userId = userSelect.value;
+        const userName = userSelect.options[userSelect.selectedIndex]?.getAttribute('data-name') || '';
+        if (!userId) { showGrantMsg('Please select a user.', false); return; }
+
+        grantBtn.disabled = true;
+        grantBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Granting...';
+
+        try {
+            const formData = new FormData();
+            formData.append('userId', userId);
+            formData.append('userName', userName);
+            const res = await fetch('/LiveScreen/GrantAccess', { method: 'POST', body: formData });
+            const data = await res.json();
+            showGrantMsg(data.message, data.success);
+            if (data.success) {
+                userSelect.value = '';
+                loadAccessList();
+            }
+        } catch (err) {
+            showGrantMsg('Error: ' + err.message, false);
+        }
+        grantBtn.disabled = false;
+        grantBtn.innerHTML = '<i class="fas fa-key me-2"></i>Grant Access';
+    });
+
+    function showGrantMsg(text, success) {
+        grantMsg.style.display = 'block';
+        grantMsg.style.background = success ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)';
+        grantMsg.style.color = success ? '#4ade80' : '#f87171';
+        grantMsg.style.fontSize = '0.85rem';
+        grantMsg.innerHTML = text;
+        setTimeout(() => { grantMsg.style.display = 'none'; }, 4000);
+    }
+
+    // Load access list
+    async function loadAccessList() {
+        try {
+            const res = await fetch('/LiveScreen/GetAccessList');
+            const data = await res.json();
+            if (data && data.length > 0) {
+                let html = '<table style="width:100%;border-collapse:collapse;">';
+                html += '<tr style="background:rgba(99,102,241,0.2);"><th style="padding:10px;color:#e2e8f0;text-align:left;font-size:0.85rem;">User</th><th style="padding:10px;color:#e2e8f0;font-size:0.85rem;">Granted By</th><th style="padding:10px;color:#e2e8f0;font-size:0.85rem;">Date</th><th style="padding:10px;color:#e2e8f0;font-size:0.85rem;">Action</th></tr>';
+                data.forEach((item, i) => {
+                    const bg = i % 2 === 0 ? 'rgba(30,41,59,0.4)' : 'rgba(15,23,42,0.4)';
+                    html += '<tr style="background:' + bg + ';">';
+                    html += '<td style="padding:8px 10px;color:#cbd5e1;font-size:0.85rem;">' + (item.userName || item.userId) + '</td>';
+                    html += '<td style="padding:8px 10px;color:#94a3b8;font-size:0.85rem;">' + (item.grantedBy || '-') + '</td>';
+                    html += '<td style="padding:8px 10px;color:#94a3b8;font-size:0.85rem;">' + (item.grantedAt ? item.grantedAt.split('T')[0] : '-') + '</td>';
+                    html += '<td style="padding:8px 10px;"><button onclick="revokeAccess(' + item.id + ')" class="btn btn-sm" style="background:rgba(239,68,68,0.2);color:#f87171;border:none;font-size:0.8rem;"><i class="fas fa-ban me-1"></i>Revoke</button></td>';
+                    html += '</tr>';
+                });
+                html += '</table>';
+                accessList.innerHTML = html;
+            } else {
+                accessList.innerHTML = '<p style="color:#64748b;text-align:center;padding:30px;">No users have been granted access yet.</p>';
+            }
+        } catch {
+            accessList.innerHTML = '<p style="color:#64748b;">Error loading access list.</p>';
+        }
+    }
+    loadAccessList();
+
+    // Revoke access
+    async function revokeAccess(id) {
+        if (!confirm('Remove this user\'s upload access?')) return;
+        try {
+            const formData = new FormData();
+            formData.append('id', id);
+            const res = await fetch('/LiveScreen/RevokeAccess', { method: 'POST', body: formData });
+            const data = await res.json();
+            if (data.success) loadAccessList();
+            else alert(data.message);
+        } catch (err) {
+            alert('Error: ' + err.message);
+        }
+    }
+</script>
+}

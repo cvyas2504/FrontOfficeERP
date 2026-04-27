@@ -18,6 +18,9 @@
     <div class="alert alert-danger alert-dismissible fade show"><i class="fas fa-exclamation-circle me-2"></i>@TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
 }
 
+<!-- Store user data in JS object for safe access (avoids quote-escaping issues in onclick) -->
+<div id="usersDataContainer" data-users='@Html.Raw(Json.Serialize(Model.Select(u => new { u.Id, u.Username, u.Email, Phone = u.Phone ?? "", u.EmployeeId, u.IsActive, EmployeeName = u.Employee?.FullName ?? "-" })))'></div>
+
 <div class="card shadow-sm">
     <div class="card-body p-0">
         <div class="table-responsive">
@@ -37,7 +40,7 @@
                             <td><span class="badge @(user.IsActive?"bg-success":"bg-secondary")">@(user.IsActive?"Active":"Inactive")</span></td>
                             <td>@(user.LastLogin?.ToString("dd-MMM-yyyy HH:mm") ?? "Never")</td>
                             <td>
-                                <button class="btn btn-sm btn-outline-primary" onclick="editUser(@user.Id,'@user.Username','@user.Email','@(user.Phone?? "")',@(user.EmployeeId??0),@user.IsActive.ToString().ToLower())">
+                                <button class="btn btn-sm btn-outline-primary" onclick="editUser(@user.Id)">
                                     <i class="fas fa-edit"></i>
                                 </button>
                                 <a href="@Url.Action("UserAccess","Admin",new{userId=user.Id})" class="btn btn-sm btn-outline-success" title="Module Access">
@@ -69,6 +72,7 @@
             <form id="userForm">
                 <div class="modal-body">
                     <input type="hidden" id="userId" name="Id" value="0" />
+                    <input type="hidden" id="isActiveHidden" name="IsActive" value="true" />
                     <div class="mb-3">
                         <label class="form-label">Username *</label>
                         <input type="text" class="form-control" id="userUsername" name="Username" required />
@@ -93,7 +97,7 @@
                         </select>
                     </div>
                     <div class="form-check mb-3">
-                        <input type="checkbox" class="form-check-input" id="userIsActive" name="IsActive" checked />
+                        <input type="checkbox" class="form-check-input" id="userIsActive" name="userIsActive" checked />
                         <label class="form-check-label">Active</label>
                     </div>
                 </div>
@@ -108,41 +112,110 @@
 
 @section Scripts {
 <script>
-    let employees=[];
-    async function loadDropdowns(){
-        const e=await fetch(baseUrl+'/Admin/GetEmployees'); employees=await e.json();
-        const empSel=$('#userEmployeeId');
-        employees.forEach(e=>empSel.append(`<option value="${e.id}">${e.fullName}</option>`));
+    let employees = [];
+    let allUsers = [];
+
+    // Load employees for dropdown
+    async function loadDropdowns() {
+        try {
+            const res = await fetch(baseUrl + '/Admin/GetEmployees');
+            if (res.ok) {
+                employees = await res.json();
+                const empSel = $('#userEmployeeId');
+                empSel.find('option:not(:first)').remove();
+                employees.forEach(e => empSel.append(`<option value="${e.id}">${e.fullName}</option>`));
+            }
+        } catch (err) {
+            console.error('Failed to load employees:', err);
+        }
     }
-    function openUserModal(){
+
+    // Load users data from embedded JSON (safe, no quote-escaping issues)
+    function loadUsersData() {
+        try {
+            const container = document.getElementById('usersDataContainer');
+            if (container && container.dataset.users) {
+                allUsers = JSON.parse(container.dataset.users);
+            }
+        } catch (err) {
+            console.error('Failed to parse users data:', err);
+        }
+    }
+
+    function openUserModal() {
         document.getElementById('userForm').reset();
-        document.getElementById('userId').value=0;
-        document.getElementById('userModalTitle').textContent='Add User';
-        document.getElementById('userPassword').required=true;
-        document.getElementById('pwdHint').textContent='Min 6 characters';
+        document.getElementById('userId').value = 0;
+        document.getElementById('isActiveHidden').value = 'true';
+        document.getElementById('userModalTitle').textContent = 'Add User';
+        document.getElementById('userPassword').required = true;
+        document.getElementById('pwdHint').textContent = 'Min 6 characters';
     }
-    function editUser(id,uname,email,phone,empId,isActive){
-        document.getElementById('userModalTitle').textContent='Edit User';
-        document.getElementById('userId').value=id;
-        document.getElementById('userUsername').value=uname;
-        document.getElementById('userPassword').value='';
-        document.getElementById('userPassword').required=false;
-        document.getElementById('userEmail').value=email;
-        document.getElementById('userPhone').value=phone;
-        document.getElementById('userEmployeeId').value=empId;
-        document.getElementById('userIsActive').checked=isActive;
+
+    function editUser(id) {
+        // Find user from pre-loaded data (safe - no HTML attribute escaping issues)
+        const user = allUsers.find(u => u.id === id);
+        if (!user) {
+            alert('User not found.');
+            return;
+        }
+        document.getElementById('userModalTitle').textContent = 'Edit User';
+        document.getElementById('userId').value = user.id;
+        document.getElementById('userUsername').value = user.username || '';
+        document.getElementById('userPassword').value = '';
+        document.getElementById('userPassword').required = false;
+        document.getElementById('pwdHint').textContent = 'Leave blank to keep current password';
+        document.getElementById('userEmail').value = user.email || '';
+        document.getElementById('userPhone').value = user.phone || '';
+        document.getElementById('userEmployeeId').value = user.employeeId || 0;
+        document.getElementById('userIsActive').checked = user.isActive;
+        document.getElementById('isActiveHidden').value = user.isActive ? 'true' : 'false';
+        new bootstrap.Modal(document.getElementById('userModal')).show();
     }
-    $('#userForm').submit(async function(e){
-        e.preventDefault();
-        const id=$('#userId').val();
-        const pwd=$('#userPassword').val();
-        if(id==0 && (!pwd||pwd.length<6)){alert('Password must be at least 6 characters');return;}
-        const data=new FormData(this);
-        const url=id==0?baseUrl+'/Admin/CreateUser':baseUrl+'/Admin/EditUser/'+id;
-        await fetch(url,{method:'POST',body:data});
-        $('#userModal').modal('hide');
-        location.reload();
+
+    // Keep hidden IsActive field in sync with checkbox
+    document.addEventListener('DOMContentLoaded', function() {
+        const checkbox = document.getElementById('userIsActive');
+        const hidden = document.getElementById('isActiveHidden');
+        if (checkbox && hidden) {
+            checkbox.addEventListener('change', function() {
+                hidden.value = this.checked ? 'true' : 'false';
+            });
+        }
     });
+
+    $('#userForm').submit(async function(e) {
+        e.preventDefault();
+        var saveBtn = $(this).find('button[type=submit]');
+        saveBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin me-1"></i>Saving...');
+        const id = $('#userId').val();
+        const pwd = $('#userPassword').val();
+        if (id == 0 && (!pwd || pwd.length < 6)) { saveBtn.prop('disabled', false).html('<i class="fas fa-save me-1"></i>Save'); alert('Password must be at least 6 characters'); return; }
+        if (id != 0 && pwd && pwd.length > 0 && pwd.length < 6) { saveBtn.prop('disabled', false).html('<i class="fas fa-save me-1"></i>Save'); alert('Password must be at least 6 characters'); return; }
+
+        // Sync IsActive hidden field before submitting
+        document.getElementById('isActiveHidden').value = document.getElementById('userIsActive').checked ? 'true' : 'false';
+
+        const data = new FormData(this);
+        const url = id == 0 ? baseUrl + '/Admin/CreateUser' : baseUrl + '/Admin/EditUser/' + id;
+        try {
+            const res = await fetch(url, { method: 'POST', body: data });
+            if (!res.ok) { alert('Server error: ' + res.status); saveBtn.prop('disabled', false).html('<i class="fas fa-save me-1"></i>Save'); return; }
+            const result = await res.json();
+            if (result.success) {
+                $('#userModal').modal('hide');
+                location.reload();
+            } else {
+                alert('Error: ' + (result.message || 'Unknown error'));
+                saveBtn.prop('disabled', false).html('<i class="fas fa-save me-1"></i>Save');
+            }
+        } catch (err) {
+            alert('Network error: ' + err.message);
+            saveBtn.prop('disabled', false).html('<i class="fas fa-save me-1"></i>Save');
+        }
+    });
+
+    // Initialize
+    loadUsersData();
     loadDropdowns();
 </script>
 }
