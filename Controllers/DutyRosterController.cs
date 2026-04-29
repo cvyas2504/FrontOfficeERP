@@ -86,6 +86,72 @@ namespace FrontOfficeERP.Controllers
             }
         }
 
+        // ─── REMOVE / INACTIVE EMPLOYEE FROM ROSTER ────────────
+
+        [HttpPost]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> RemoveEmployee(int employeeId)
+        {
+            if (!await _authService.HasModuleAccessAsync("DutyRoster", "Edit"))
+                return Json(new { success = false, message = "Access denied." });
+
+            try
+            {
+                var emp = await _context.Employees.FindAsync(employeeId);
+                if (emp == null)
+                    return Json(new { success = false, message = "Employee not found." });
+
+                // 1. Mark employee as Inactive
+                emp.IsActive = false;
+                await _context.SaveChangesAsync();
+
+                // 2. Set all FUTURE roster entries (from today onwards) to "Off"
+                var today = DateTime.Today;
+                var futureRosters = await _context.DutyRosters
+                    .Where(dr => dr.EmployeeId == employeeId && dr.RosterDate >= today)
+                    .ToListAsync();
+
+                foreach (var dr in futureRosters)
+                {
+                    dr.Status = "Off";
+                    // Don't set DutyShiftId = 0 — causes FK constraint error
+                    dr.UpdatedAt = DateTime.Now;
+                }
+
+                await _context.SaveChangesAsync();
+
+                return Json(new { success = true, message = $"Employee '{emp.FullName}' removed from roster. Set as inactive." });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = "Error: " + ex.GetBaseException().Message });
+            }
+        }
+
+        [HttpPost]
+        [IgnoreAntiforgeryToken]
+        public async Task<IActionResult> RestoreEmployee(int employeeId)
+        {
+            if (!await _authService.HasModuleAccessAsync("DutyRoster", "Edit"))
+                return Json(new { success = false, message = "Access denied." });
+
+            try
+            {
+                var emp = await _context.Employees.FindAsync(employeeId);
+                if (emp == null)
+                    return Json(new { success = false, message = "Employee not found." });
+
+                emp.IsActive = true;
+                await _context.SaveChangesAsync();
+
+                return Json(new { success = true, message = $"Employee '{emp.FullName}' restored as active." });
+            }
+            catch (Exception ex)
+            {
+                return Json(new { success = false, message = "Error: " + ex.GetBaseException().Message });
+            }
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> BulkGenerate(DateTime startDate, DateTime endDate, int defaultShiftId)

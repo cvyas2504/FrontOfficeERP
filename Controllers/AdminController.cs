@@ -28,6 +28,8 @@ namespace FrontOfficeERP.Controllers
         {
             "Dashboard", "DutyRoster", "Task", "PdfEditor", "ExcelCompare", "Chat",
             "CashCenter", "CashReport", "CompanyMaster", "MIS", "Report",
+            "LiveScreenUpload", "LiveScreenAccess",
+            "BroadcastNotification",
             "AdminUsers", "AdminEmployees", "AdminShifts", "AdminTaskMaster"
         };
 
@@ -37,6 +39,8 @@ namespace FrontOfficeERP.Controllers
             { "PdfEditor", "PDF Editor" }, { "ExcelCompare", "Excel Compare" }, { "Chat", "Live Chat" },
             { "CashCenter", "Cash Center" }, { "CashReport", "Cash Counter" }, { "CompanyMaster", "Company Master" },
             { "MIS", "MIS Dashboard" }, { "Report", "Reports" },
+            { "LiveScreenUpload", "Live Screen Upload" }, { "LiveScreenAccess", "Live Screen Access" },
+            { "BroadcastNotification", "Broadcast Notification" },
             { "AdminUsers", "Admin - Users" }, { "AdminEmployees", "Admin - Employees" },
             { "AdminShifts", "Admin - Duty Shifts" }, { "AdminTaskMaster", "Admin - Task Master" }
         };
@@ -47,6 +51,8 @@ namespace FrontOfficeERP.Controllers
             { "PdfEditor", "fa-file-pdf" }, { "ExcelCompare", "fa-file-excel" }, { "Chat", "fa-comments" },
             { "CashCenter", "fa-coins" }, { "CashReport", "fa-cash-register" }, { "CompanyMaster", "fa-building" },
             { "MIS", "fa-chart-pie" }, { "Report", "fa-chart-bar" },
+            { "LiveScreenUpload", "fa-upload" }, { "LiveScreenAccess", "fa-key" },
+            { "BroadcastNotification", "fa-bullhorn" },
             { "AdminUsers", "fa-users-cog" }, { "AdminEmployees", "fa-id-badge" },
             { "AdminShifts", "fa-clock" }, { "AdminTaskMaster", "fa-tasks" }
         };
@@ -126,24 +132,42 @@ namespace FrontOfficeERP.Controllers
         public async Task<IActionResult> DeleteUser(int id)
         {
             if (!CanAccessAdmin("AdminUsers")) return RedirectToAction("AccessDenied", "Account");
-            if (id == 1) { TempData["Error"] = "Cannot delete default admin user."; return RedirectToAction("Users"); }
+            if (id == 1) { TempData["Error"] = "Cannot deactivate default admin user."; return RedirectToAction("Users"); }
             try
             {
                 var user = await _context.Users.FindAsync(id);
                 if (user != null)
                 {
-                    var chatMsgs = await _context.ChatMessages.Where(cm => cm.SenderId == id || cm.ReceiverId == id).ToListAsync();
-                    _context.ChatMessages.RemoveRange(chatMsgs);
-                    var access = await _context.UserModuleAccesses.Where(uma => uma.UserId == id).ToListAsync();
-                    _context.UserModuleAccesses.RemoveRange(access);
-                    _context.Users.Remove(user);
+                    // Soft delete: mark as inactive instead of removing
+                    user.IsActive = false;
                     await _context.SaveChangesAsync();
                 }
-                TempData["Success"] = "User deleted successfully!";
+                TempData["Success"] = "User deactivated successfully!";
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Cannot delete user: " + ex.GetBaseException().Message;
+                TempData["Error"] = "Cannot deactivate user: " + ex.GetBaseException().Message;
+            }
+            return RedirectToAction("Users");
+        }
+
+        [AcceptVerbs("Get", "Post")]
+        public async Task<IActionResult> ActivateUser(int id)
+        {
+            if (!CanAccessAdmin("AdminUsers")) return RedirectToAction("AccessDenied", "Account");
+            try
+            {
+                var user = await _context.Users.FindAsync(id);
+                if (user != null)
+                {
+                    user.IsActive = true;
+                    await _context.SaveChangesAsync();
+                }
+                TempData["Success"] = "User activated successfully!";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Cannot activate user: " + ex.GetBaseException().Message;
             }
             return RedirectToAction("Users");
         }
@@ -213,12 +237,38 @@ namespace FrontOfficeERP.Controllers
             try
             {
                 var emp = await _context.Employees.FindAsync(id);
-                if (emp != null) { _context.Employees.Remove(emp); await _context.SaveChangesAsync(); }
-                TempData["Success"] = "Employee deleted successfully!";
+                if (emp != null)
+                {
+                    // Soft delete: mark as inactive instead of removing
+                    emp.IsActive = false;
+                    await _context.SaveChangesAsync();
+                }
+                TempData["Success"] = "Employee deactivated successfully!";
             }
             catch (Exception ex)
             {
-                TempData["Error"] = "Cannot delete: " + ex.GetBaseException().Message;
+                TempData["Error"] = "Cannot deactivate: " + ex.GetBaseException().Message;
+            }
+            return RedirectToAction("Employees");
+        }
+
+        [AcceptVerbs("Get", "Post")]
+        public async Task<IActionResult> ActivateEmployee(int id)
+        {
+            if (!CanAccessAdmin("AdminEmployees")) return RedirectToAction("AccessDenied", "Account");
+            try
+            {
+                var emp = await _context.Employees.FindAsync(id);
+                if (emp != null)
+                {
+                    emp.IsActive = true;
+                    await _context.SaveChangesAsync();
+                }
+                TempData["Success"] = "Employee activated successfully!";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Cannot activate: " + ex.GetBaseException().Message;
             }
             return RedirectToAction("Employees");
         }

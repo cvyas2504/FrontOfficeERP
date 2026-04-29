@@ -57,7 +57,8 @@ builder.Services.AddScoped<ActivityLoggingService>();
 builder.Services.AddTransient<WordDocumentService>();
 builder.Services.AddScoped<UserActivityService>();
 builder.Services.AddScoped<LiveScreenService>();
-builder.Services.AddScoped<TaskNotificationService>();  
+builder.Services.AddScoped<TaskNotificationService>();
+builder.Services.AddTransient<ThesisFormatterService>();  
 // Register activity logging filter globally
 builder.Services.AddControllersWithViews(options =>
 {

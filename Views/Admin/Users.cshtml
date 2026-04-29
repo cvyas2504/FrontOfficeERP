@@ -46,10 +46,16 @@
                                 <a href="@Url.Action("UserAccess","Admin",new{userId=user.Id})" class="btn btn-sm btn-outline-success" title="Module Access">
                                     <i class="fas fa-key"></i>
                                 </a>
-                                @if (user.Id != 1)
+                                @if (user.IsActive)
                                 {
-                                    <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Delete this user?'))location.href=baseUrl+'/Admin/DeleteUser/@user.Id'">
-                                        <i class="fas fa-trash"></i>
+                                    <button class="btn btn-sm btn-outline-warning" onclick="if(confirm('Deactivate user &quot;@user.Username&quot;?\n\nThey will not be able to login.'))location.href=baseUrl+'/Admin/DeleteUser/@user.Id'" title="Deactivate">
+                                        <i class="fas fa-user-slash"></i>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-sm btn-outline-success" onclick="if(confirm('Activate user &quot;@user.Username&quot;?'))location.href=baseUrl+'/Admin/ActivateUser/@user.Id'" title="Activate">
+                                        <i class="fas fa-user-check"></i>
                                     </button>
                                 }
                             </td>

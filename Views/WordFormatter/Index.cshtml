@@ -1,0 +1,649 @@
+@model FrontOfficeERP.Models.ThesisFormatSettings
+@{
+    ViewData["Title"] = "Word Format Tool - PhD Thesis";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<div class="container-fluid py-2">
+    <!-- Header -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gap-2">
+        <div>
+            <h4 class="mb-0" style="color:#0f172a;"><i class="fas fa-file-word me-2" style="color:#2563eb;"></i>Word Format Tool <span class="badge bg-primary ms-2" style="font-size:10px;">PRO</span></h4>
+            <small class="text-muted">Professional PhD Thesis & Research Paper Formatting</small>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" onclick="resetForm()"><i class="fas fa-undo me-1"></i>Reset</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="generateThesis()" id="btnGenerate"><i class="fas fa-download me-1"></i>Generate Thesis</button>
+            <button type="button" class="btn btn-success btn-sm" onclick="document.getElementById('uploadFile').click()" id="btnUpload"><i class="fas fa-upload me-1"></i>Upload & Auto-Format</button>
+        </div>
+    </div>
+
+    <!-- Upload & Auto-Format Section -->
+    <div class="card mb-3 border-0 shadow-sm" id="uploadCard" style="display:none;">
+        <div class="card-body p-3">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <h6 class="mb-0" style="color:#1e293b;"><i class="fas fa-cloud-upload-alt me-2" style="color:#16a34a;"></i>Upload & Auto-Format</h6>
+                <span class="badge bg-success-subtle text-success" style="font-size:10px;"><i class="fas fa-bolt me-1"></i>University Standard</span>
+            </div>
+            <div class="row g-3 align-items-center">
+                <div class="col-md-4">
+                    <div class="border rounded-3 p-3 text-center bg-light" style="min-width:180px;cursor:pointer;border:2px dashed #cbd5e1;transition:border-color 0.2s;" onclick="document.getElementById('uploadFile').click()" onmouseover="this.style.borderColor='#2563eb'" onmouseout="this.style.borderColor='#cbd5e1'">
+                        <i class="fas fa-file-word fa-3x" style="color:#2563eb;"></i>
+                        <p class="mb-0 mt-2 small fw-bold text-dark" id="uploadFileName">Click to select .docx</p>
+                        <p class="mb-0 small text-muted">or drag & drop</p>
+                    </div>
+                    <input type="file" name="uploadedFile" id="uploadFile" accept=".docx" class="d-none" onchange="handleFileSelect(this)">
+                </div>
+                <div class="col-md-5">
+                    <p class="mb-2 small fw-bold" style="color:#1e293b;"><i class="fas fa-wand-magic-sparkles me-1" style="color:#8b5cf6;"></i>Auto-Format Applies:</p>
+                    <div class="row g-1 small">
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Smart Headings</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Page Setup</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Font &amp; Spacing</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Page Numbers</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Table Borders</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Captions</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>References</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Block Quotes</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>Headers/Footers</span></div>
+                        <div class="col-6"><span class="badge bg-primary bg-opacity-10 text-primary w-100 p-1" style="font-size:10px;"><i class="fas fa-check me-1"></i>TOC Insert</span></div>
+                    </div>
+                    <p class="mb-0 mt-2 small text-muted"><i class="fas fa-info-circle me-1"></i>Pick a preset template or customize settings below</p>
+                </div>
+                <div class="col-md-3 text-md-end">
+                    <button type="button" class="btn btn-success btn-lg w-100 mb-2" onclick="uploadAndFormat()" id="btnFormatUpload" style="font-size:14px;">
+                        <i class="fas fa-bolt me-2"></i>Auto Format
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm w-100" onclick="document.getElementById('uploadFile').click()">
+                        <i class="fas fa-upload me-1"></i>Change File
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form id="thesisForm" asp-action="Generate" asp-controller="WordFormatter" method="post" enctype="multipart/form-data">
+        <!-- Preset Templates -->
+        <div class="card mb-3 border-0 shadow-sm">
+            <div class="card-body p-3">
+                <h6 class="mb-2" style="color:#1e293b;"><i class="fas fa-wand-magic-sparkles me-2" style="color:#8b5cf6;"></i>Quick Start - Choose a Template Preset</h6>
+                <div class="row g-2">
+                    <div class="col-auto"><button type="button" class="btn btn-sm preset-btn active" data-preset="UniversityStandard" onclick="loadPreset('UniversityStandard',this)"><i class="fas fa-university me-1"></i>University Standard</button></div>
+                    <div class="col-auto"><button type="button" class="btn btn-sm preset-btn" data-preset="APA" onclick="loadPreset('APA',this)"><i class="fas fa-book me-1"></i>APA 7th</button></div>
+                    <div class="col-auto"><button type="button" class="btn btn-sm preset-btn" data-preset="IEEE" onclick="loadPreset('IEEE',this)"><i class="fas fa-microchip me-1"></i>IEEE</button></div>
+                    <div class="col-auto"><button type="button" class="btn btn-sm preset-btn" data-preset="MLA" onclick="loadPreset('MLA',this)"><i class="fas fa-feather me-1"></i>MLA</button></div>
+                    <div class="col-auto"><button type="button" class="btn btn-sm preset-btn" data-preset="Chicago" onclick="loadPreset('Chicago',this)"><i class="fas fa-landmark me-1"></i>Chicago</button></div>
+                    <div class="col-auto"><button type="button" class="btn btn-sm preset-btn" data-preset="Harvard" onclick="loadPreset('Harvard',this)"><i class="fas fa-graduation-cap me-1"></i>Harvard</button></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3">
+            <!-- ═══════════ LEFT COLUMN ═══════════ -->
+            <div class="col-lg-6">
+                <!-- Title Page Info -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secTitlePage" role="button" aria-expanded="true">
+                        <i class="fas fa-id-card me-2"></i><strong>Title Page Information</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse show" id="secTitlePage">
+                        <div class="row g-2">
+                            <div class="col-12"><label class="form-label small">Thesis Title *</label><input type="text" asp-for="ThesisTitle" class="form-control form-control-sm" placeholder="Enter your thesis title" required></div>
+                            <div class="col-md-6"><label class="form-label small">Author Name *</label><input type="text" asp-for="AuthorName" class="form-control form-control-sm" placeholder="Full Name" required></div>
+                            <div class="col-md-6"><label class="form-label small">Supervisor Name *</label><input type="text" asp-for="SupervisorName" class="form-control form-control-sm" placeholder="Dr./Prof. Name" required></div>
+                            <div class="col-md-6"><label class="form-label small">Co-Supervisor</label><input type="text" asp-for="CoSupervisorName" class="form-control form-control-sm" placeholder="Optional"></div>
+                            <div class="col-md-6"><label class="form-label small">Enrollment No.</label><input type="text" asp-for="EnrollmentNo" class="form-control form-control-sm" placeholder="Optional"></div>
+                            <div class="col-12"><label class="form-label small">Department *</label><input type="text" asp-for="DepartmentName" class="form-control form-control-sm" placeholder="e.g., Computer Science & Engineering" required></div>
+                            <div class="col-md-6"><label class="form-label small">University *</label><input type="text" asp-for="UniversityName" class="form-control form-control-sm" placeholder="University Name" required></div>
+                            <div class="col-md-6"><label class="form-label small">Faculty</label><input type="text" asp-for="FacultyName" class="form-control form-control-sm" placeholder="e.g., Faculty of Engineering"></div>
+                            <div class="col-md-4"><label class="form-label small">Degree</label><input type="text" asp-for="DegreeName" class="form-control form-control-sm" value="Doctor of Philosophy"></div>
+                            <div class="col-md-4"><label class="form-label small">Month</label><input type="text" asp-for="SubmissionMonth" class="form-control form-control-sm" placeholder="April"></div>
+                            <div class="col-md-4"><label class="form-label small">Year</label><input type="number" asp-for="SubmissionYear" class="form-control form-control-sm" min="1990" max="2100"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page Setup -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#0ea5e9,#06b6d4);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secPageSetup">
+                        <i class="fas fa-file-alt me-2"></i><strong>Page Setup</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse show" id="secPageSetup">
+                        <div class="row g-2">
+                            <div class="col-md-6"><label class="form-label small">Paper Size</label>
+                                <select asp-for="PaperSize" class="form-select form-select-sm">
+                                    <option value="A4">A4 (210 x 297 mm)</option>
+                                    <option value="Letter">US Letter (8.5 x 11 in)</option>
+                                    <option value="Legal">US Legal (8.5 x 14 in)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label small">Orientation</label>
+                                <select asp-for="Orientation" class="form-select form-select-sm">
+                                    <option value="Portrait">Portrait</option>
+                                    <option value="Landscape">Landscape</option>
+                                </select>
+                            </div>
+                            <div class="col-12"><small class="text-muted fw-bold">Margins (in inches)</small></div>
+                            <div class="col-3"><label class="form-label small">Top</label><input type="number" asp-for="MarginTop" class="form-control form-control-sm" step="0.25" min="0.5" max="3"></div>
+                            <div class="col-3"><label class="form-label small">Bottom</label><input type="number" asp-for="MarginBottom" class="form-control form-control-sm" step="0.25" min="0.5" max="3"></div>
+                            <div class="col-3"><label class="form-label small">Left</label><input type="number" asp-for="MarginLeft" class="form-control form-control-sm" step="0.25" min="0.5" max="3"></div>
+                            <div class="col-3"><label class="form-label small">Right</label><input type="number" asp-for="MarginRight" class="form-control form-control-sm" step="0.25" min="0.5" max="3"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Typography -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#8b5cf6,#a855f7);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secTypography">
+                        <i class="fas fa-font me-2"></i><strong>Typography</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse show" id="secTypography">
+                        <div class="row g-2">
+                            <div class="col-md-6"><label class="form-label small">Body Font</label>
+                                <select asp-for="BodyFontFamily" class="form-select form-select-sm">
+                                    <option value="Times New Roman">Times New Roman</option>
+                                    <option value="Arial">Arial</option>
+                                    <option value="Calibri">Calibri</option>
+                                    <option value="Garamond">Garamond</option>
+                                    <option value="Cambria">Cambria</option>
+                                    <option value="Georgia">Georgia</option>
+                                    <option value="Book Antiqua">Book Antiqua</option>
+                                    <option value="Palatino Linotype">Palatino Linotype</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label small">Heading Font</label>
+                                <select asp-for="HeadingFontFamily" class="form-select form-select-sm">
+                                    <option value="Times New Roman">Times New Roman</option>
+                                    <option value="Arial">Arial</option>
+                                    <option value="Calibri">Calibri</option>
+                                    <option value="Garamond">Garamond</option>
+                                    <option value="Cambria">Cambria</option>
+                                    <option value="Georgia">Georgia</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4"><label class="form-label small">Body Size (pt)</label><input type="number" asp-for="BodyFontSize" class="form-control form-control-sm" step="1" min="8" max="16"></div>
+                            <div class="col-md-4"><label class="form-label small">Line Spacing</label>
+                                <select asp-for="BodyLineSpacing" class="form-select form-select-sm">
+                                    <option value="1.0">Single (1.0)</option>
+                                    <option value="1.15">1.15</option>
+                                    <option value="1.5">1.5 Lines</option>
+                                    <option value="2.0">Double (2.0)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4"><label class="form-label small">Alignment</label>
+                                <select asp-for="BodyTextAlignment" class="form-select form-select-sm">
+                                    <option value="Justified">Justified</option>
+                                    <option value="Left">Left</option>
+                                    <option value="Center">Center</option>
+                                    <option value="Right">Right</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Heading Styles -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#ec4899,#f43f5e);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secHeadings">
+                        <i class="fas fa-heading me-2"></i><strong>Heading Styles</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse show" id="secHeadings">
+                        <div class="row g-2">
+                            <div class="col-md-3"><label class="form-label small">Chapter (pt)</label><input type="number" asp-for="ChapterTitleFontSize" class="form-control form-control-sm" step="1" min="12" max="28"></div>
+                            <div class="col-md-3"><label class="form-label small">Section (pt)</label><input type="number" asp-for="SectionHeadingFontSize" class="form-control form-control-sm" step="1" min="10" max="24"></div>
+                            <div class="col-md-3"><label class="form-label small">Subsection (pt)</label><input type="number" asp-for="SubsectionHeadingFontSize" class="form-control form-control-sm" step="1" min="10" max="20"></div>
+                            <div class="col-md-3"><label class="form-label small">Sub-sub (pt)</label><input type="number" asp-for="SubSubsectionFontSize" class="form-control form-control-sm" step="1" min="10" max="18"></div>
+                            <div class="col-12"><hr class="my-1"></div>
+                            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="ChapterTitleBold"><label class="form-check-label small" asp-for="ChapterTitleBold">Chapter Title Bold</label></div></div>
+                            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="ChapterTitleUppercase"><label class="form-check-label small" asp-for="ChapterTitleUppercase">Chapter Title UPPERCASE</label></div></div>
+                            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="SectionHeadingBold"><label class="form-check-label small" asp-for="SectionHeadingBold">Section Bold</label></div></div>
+                            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="SubsectionBold"><label class="form-check-label small" asp-for="SubsectionBold">Subsection Bold</label></div></div>
+                            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="SubsectionItalic"><label class="form-check-label small" asp-for="SubsectionItalic">Subsection Italic</label></div></div>
+                            <div class="col-md-6"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="SubSubsectionBold"><label class="form-check-label small" asp-for="SubSubsectionBold">Sub-subsection Bold</label></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Paragraph Settings -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secParagraph">
+                        <i class="fas fa-paragraph me-2"></i><strong>Paragraph Settings</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse show" id="secParagraph">
+                        <div class="row g-2">
+                            <div class="col-md-4"><label class="form-label small">First Line Indent (in)</label><input type="number" asp-for="FirstLineIndent" class="form-control form-control-sm" step="0.25" min="0" max="2"></div>
+                            <div class="col-md-4"><label class="form-label small">Spacing After (pt)</label><input type="number" asp-for="ParagraphSpacingAfter" class="form-control form-control-sm" step="2" min="0" max="24"></div>
+                            <div class="col-md-4"><label class="form-label small">Body Line Spacing</label>
+                                <select asp-for="BodyLineSpacing" class="form-select form-select-sm">
+                                    <option value="1.0">Single</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2.0">Double</option>
+                                </select>
+                            </div>
+                            <div class="col-12"><hr class="my-1"></div>
+                            <div class="col-md-6"><label class="form-label small">Heading Space Before (pt)</label><input type="number" asp-for="HeadingSpacingBefore" class="form-control form-control-sm" step="2" min="0" max="48"></div>
+                            <div class="col-md-6"><label class="form-label small">Heading Space After (pt)</label><input type="number" asp-for="HeadingSpacingAfter" class="form-control form-control-sm" step="2" min="0" max="24"></div>
+                            <div class="col-12"><hr class="my-1"><small class="text-muted fw-bold">Block Quote (in inches)</small></div>
+                            <div class="col-md-4"><label class="form-label small">Left Indent</label><input type="number" asp-for="BlockQuoteLeftIndent" class="form-control form-control-sm" step="0.25" min="0" max="2"></div>
+                            <div class="col-md-4"><label class="form-label small">Right Indent</label><input type="number" asp-for="BlockQuoteRightIndent" class="form-control form-control-sm" step="0.25" min="0" max="2"></div>
+                            <div class="col-md-4"><label class="form-label small">Line Spacing</label>
+                                <select asp-for="BlockQuoteLineSpacing" class="form-select form-select-sm">
+                                    <option value="1.0">Single</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2.0">Double</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Content Text Sections -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#14b8a6,#0d9488);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secContent">
+                        <i class="fas fa-align-left me-2"></i><strong>Content Sections (Optional)</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse" id="secContent">
+                        <div class="row g-2">
+                            <div class="col-12"><label class="form-label small">Abstract Text</label><textarea asp-for="AbstractText" class="form-control form-control-sm" rows="3" placeholder="Write your abstract here (250-500 words)..."></textarea></div>
+                            <div class="col-12"><label class="form-label small">Acknowledgement Text</label><textarea asp-for="AcknowledgementText" class="form-control form-control-sm" rows="3" placeholder="Write your acknowledgement here..."></textarea></div>
+                            <div class="col-12"><label class="form-label small">Declaration Text</label><textarea asp-for="DeclarationText" class="form-control form-control-sm" rows="3" placeholder="Write your declaration text here..."></textarea></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════ RIGHT COLUMN ═══════════ -->
+            <div class="col-lg-6">
+                <!-- Page Numbering -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secPageNum">
+                        <i class="fas fa-list-ol me-2"></i><strong>Page Numbering</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse show" id="secPageNum">
+                        <div class="row g-2">
+                            <div class="col-md-6"><label class="form-label small">Preliminary Pages</label>
+                                <select asp-for="PreliminaryPageNumberFormat" class="form-select form-select-sm">
+                                    <option value="RomanLower">i, ii, iii... (Roman Lower)</option>
+                                    <option value="RomanUpper">I, II, III... (Roman Upper)</option>
+                                    <option value="Arabic">1, 2, 3... (Arabic)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label small">Main Content</label>
+                                <select asp-for="MainPageNumberFormat" class="form-select form-select-sm">
+                                    <option value="Arabic">1, 2, 3... (Arabic)</option>
+                                    <option value="RomanLower">i, ii, iii... (Roman Lower)</option>
+                                    <option value="RomanUpper">I, II, III... (Roman Upper)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6"><label class="form-label small">Position</label>
+                                <select asp-for="PageNumberPosition" class="form-select form-select-sm">
+                                    <option value="BottomCenter">Bottom Center</option>
+                                    <option value="BottomRight">Bottom Right</option>
+                                    <option value="TopRight">Top Right</option>
+                                    <option value="TopLeft">Top Left</option>
+                                    <option value="TopCenter">Top Center</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 d-flex align-items-end"><div class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" asp-for="ShowPageNumberOnTitlePage"><label class="form-check-label small" asp-for="ShowPageNumberOnTitlePage">Show on Title Page</label></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Header / Footer -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#64748b,#475569);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secHeaderFooter">
+                        <i class="fas fa-arrows-alt-v me-2"></i><strong>Header & Footer</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse" id="secHeaderFooter">
+                        <div class="row g-2">
+                            <div class="col-md-6"><label class="form-label small">Header Text</label><input type="text" asp-for="HeaderText" class="form-control form-control-sm" placeholder="e.g., Chapter Title (auto)"></div>
+                            <div class="col-md-6"><label class="form-label small">Header Position</label>
+                                <select asp-for="HeaderPosition" class="form-select form-select-sm">
+                                    <option value="Right">Right</option><option value="Left">Left</option><option value="Center">Center</option>
+                                </select>
+                            </div>
+                            <div class="col-12"><label class="form-label small">Footer Text (optional)</label><input type="text" asp-for="FooterText" class="form-control form-control-sm" placeholder="e.g., University Name"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Auto Sections -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secAutoSections">
+                        <i class="fas fa-puzzle-piece me-2"></i><strong>Include Sections</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse show" id="secAutoSections">
+                        <div class="row g-2">
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeTitlePage" checked><label class="form-check-label small" asp-for="IncludeTitlePage">Title Page</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeCertificate"><label class="form-check-label small" asp-for="IncludeCertificate">Certificate</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeDeclaration"><label class="form-check-label small" asp-for="IncludeDeclaration">Declaration</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeAcknowledgement" checked><label class="form-check-label small" asp-for="IncludeAcknowledgement">Acknowledgement</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeAbstract" checked><label class="form-check-label small" asp-for="IncludeAbstract">Abstract</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeTableOfContents" checked><label class="form-check-label small" asp-for="IncludeTableOfContents">Table of Contents</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeListOfFigures" checked><label class="form-check-label small" asp-for="IncludeListOfFigures">List of Figures</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeListOfTables" checked><label class="form-check-label small" asp-for="IncludeListOfTables">List of Tables</label></div></div>
+                            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" asp-for="IncludeListOfAbbreviations"><label class="form-check-label small" asp-for="IncludeListOfAbbreviations">List of Abbreviations</label></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Caption Settings -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#7c3aed,#6d28d9);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secCaption">
+                        <i class="fas fa-image me-2"></i><strong>Caption Settings</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse" id="secCaption">
+                        <div class="row g-2">
+                            <div class="col-md-3"><label class="form-label small">Figure Prefix</label><input type="text" asp-for="FigureCaptionPrefix" class="form-control form-control-sm"></div>
+                            <div class="col-md-3"><label class="form-label small">Table Prefix</label><input type="text" asp-for="TableCaptionPrefix" class="form-control form-control-sm"></div>
+                            <div class="col-md-3"><label class="form-label small">Caption Size (pt)</label><input type="number" asp-for="CaptionFontSize" class="form-control form-control-sm" step="1" min="8" max="14"></div>
+                            <div class="col-md-3 d-flex align-items-end"><div class="form-check form-switch mt-1"><input class="form-check-input" type="checkbox" asp-for="CaptionBold"><label class="form-check-label small" asp-for="CaptionBold">Bold</label></div></div>
+                            <div class="col-md-6"><label class="form-label small">Position</label>
+                                <select asp-for="CaptionPosition" class="form-select form-select-sm">
+                                    <option value="Below">Below (Default)</option><option value="Above">Above</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TOC Settings -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#0f766e,#115e59);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secToc">
+                        <i class="fas fa-list me-2"></i><strong>Table of Contents Settings</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse" id="secToc">
+                        <div class="row g-2">
+                            <div class="col-md-4"><label class="form-label small">Heading Levels</label><input type="number" asp-for="TocHeadingLevels" class="form-control form-control-sm" min="1" max="5"></div>
+                            <div class="col-md-4"><label class="form-label small">Leader</label>
+                                <select asp-for="TocLeaderChar" class="form-select form-select-sm">
+                                    <option value="Dot">Dots (........)</option><option value="Dash">Dashes (------)</option><option value="None">None</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end"><div class="form-check form-switch mt-1"><input class="form-check-input" type="checkbox" asp-for="TocIncludePageNumbers" checked><label class="form-check-label small" asp-for="TocIncludePageNumbers">Show Page Numbers</label></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Citation Style -->
+                <div class="card mb-3 border-0 shadow-sm">
+                    <div class="card-header py-2 px-3" style="background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;" data-bs-toggle="collapse" data-bs-target="#secCitation">
+                        <i class="fas fa-quote-right me-2"></i><strong>Citation Style</strong> <i class="fas fa-chevron-down float-end mt-1"></i>
+                    </div>
+                    <div class="card-body p-3 collapse" id="secCitation">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label small">Reference Format</label>
+                                <select asp-for="CitationStyle" class="form-select form-select-sm">
+                                    <option value="APA">APA 7th Edition</option>
+                                    <option value="IEEE">IEEE</option>
+                                    <option value="MLA">MLA 9th Edition</option>
+                                    <option value="Chicago">Chicago (17th Edition)</option>
+                                    <option value="Harvard">Harvard</option>
+                                    <option value="Vancouver">Vancouver</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 d-flex align-items-center">
+                                <div class="alert alert-info mb-0 p-2 w-100" style="font-size:11px;">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Citation style affects reference formatting guide included in the generated document.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Generate Button (Mobile) -->
+                <div class="d-lg-none mb-3">
+                    <button type="button" class="btn btn-primary w-100 py-2 mb-2" onclick="generateThesis()" id="btnGenerateMobile">
+                        <i class="fas fa-download me-2"></i>Generate PhD Thesis (.docx)
+                    </button>
+                    <button type="button" class="btn btn-success w-100 py-2" onclick="document.getElementById('uploadFile').click()">
+                        <i class="fas fa-upload me-2"></i>Upload & Format Existing File
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <!-- Generation Status Modal -->
+    <div class="modal fade" id="genModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body text-center p-4">
+                    <div class="mb-3">
+                        <div class="spinner-border text-primary" style="width:3rem;height:3rem;" role="status"></div>
+                    </div>
+                    <h5 style="color:#1e293b;" id="genModalTitle">Generating Thesis Document...</h5>
+                    <p class="text-muted mb-0" id="genModalText">Please wait while we create your professionally formatted thesis.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // ─── Load Preset Template ──────────────────────────────
+    function loadPreset(preset, btn) {
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+
+        fetch('/WordFormatter/LoadPreset?preset=' + encodeURIComponent(preset))
+            .then(r => r.json())
+            .then(data => {
+                if (!data.success) { alert(data.message); return; }
+                const d = data.data;
+                // Map preset values to form fields
+                const fields = {
+                    'PaperSize': d.paperSize, 'Orientation': d.orientation,
+                    'MarginTop': d.marginTop, 'MarginBottom': d.marginBottom,
+                    'MarginLeft': d.marginLeft, 'MarginRight': d.marginRight,
+                    'BodyFontFamily': d.bodyFontFamily, 'HeadingFontFamily': d.headingFontFamily,
+                    'BodyFontSize': d.bodyFontSize, 'BodyLineSpacing': d.bodyLineSpacing,
+                    'BodyTextAlignment': d.bodyTextAlignment,
+                    'ChapterTitleFontSize': d.chapterTitleFontSize,
+                    'SectionHeadingFontSize': d.sectionHeadingFontSize,
+                    'SubsectionHeadingFontSize': d.subsectionHeadingFontSize,
+                    'SubSubsectionFontSize': d.subSubsectionFontSize,
+                    'FirstLineIndent': d.firstLineIndent, 'ParagraphSpacingAfter': d.paragraphSpacingAfter,
+                    'HeadingSpacingBefore': d.headingSpacingBefore, 'HeadingSpacingAfter': d.headingSpacingAfter,
+                    'PreliminaryPageNumberFormat': d.preliminaryPageNumberFormat,
+                    'MainPageNumberFormat': d.mainPageNumberFormat,
+                    'PageNumberPosition': d.pageNumberPosition,
+                    'HeaderText': d.headerText || '', 'FooterText': '',
+                    'FigureCaptionPrefix': d.figureCaptionPrefix, 'TableCaptionPrefix': d.tableCaptionPrefix,
+                    'CaptionFontSize': d.captionFontSize, 'CaptionPosition': 'Below',
+                    'TocHeadingLevels': d.tocHeadingLevels, 'TocLeaderChar': d.tocLeaderChar,
+                    'CitationStyle': d.citationStyle,
+                    'BlockQuoteLeftIndent': d.blockQuoteLeftIndent,
+                    'BlockQuoteRightIndent': d.blockQuoteRightIndent,
+                    'BlockQuoteLineSpacing': d.blockQuoteLineSpacing
+                };
+
+                Object.entries(fields).forEach(([key, val]) => {
+                    const el = document.querySelector('[name="' + key + '"]');
+                    if (el) el.value = val;
+                });
+
+                // Checkboxes
+                const checks = {
+                    'ChapterTitleBold': d.chapterTitleBold, 'ChapterTitleUppercase': d.chapterTitleUppercase,
+                    'SectionHeadingBold': d.sectionHeadingBold, 'SubsectionBold': d.subsectionBold,
+                    'SubsectionItalic': d.subsectionItalic, 'SubSubsectionBold': d.subSubsectionBold,
+                    'ShowPageNumberOnTitlePage': false,
+                    'IncludeTitlePage': d.includeTitlePage, 'IncludeTableOfContents': d.includeTableOfContents,
+                    'IncludeListOfFigures': d.includeListOfFigures, 'IncludeListOfTables': d.includeListOfTables,
+                    'IncludeListOfAbbreviations': d.includeListOfAbbreviations,
+                    'IncludeAcknowledgement': d.includeAcknowledgement, 'IncludeAbstract': d.includeAbstract,
+                    'IncludeDeclaration': d.includeDeclaration, 'IncludeCertificate': d.includeCertificate,
+                    'TocIncludePageNumbers': d.tocIncludePageNumbers,
+                    'CaptionBold': d.captionBold
+                };
+
+                Object.entries(checks).forEach(([key, val]) => {
+                    const el = document.querySelector('[name="' + key + '"]');
+                    if (el) el.checked = val;
+                });
+
+                showToast('Preset loaded: ' + preset, 'success');
+            })
+            .catch(err => alert('Error loading preset: ' + err.message));
+    }
+
+    // ─── Upload & Format Existing Document ──────────────
+    let selectedFile = null;
+
+    function handleFileSelect(input) {
+        const file = input.files[0];
+        if (file) {
+            selectedFile = file;
+            document.getElementById('uploadFileName').textContent = file.name;
+            document.getElementById('uploadCard').style.display = 'block';
+            document.getElementById('btnFormatUpload').classList.remove('btn-outline-success');
+            document.getElementById('btnFormatUpload').classList.add('btn-success');
+        }
+    }
+
+    function uploadAndFormat() {
+        if (!selectedFile) {
+            showToast('Please select a .docx file first.', 'warning');
+            document.getElementById('uploadFile').click();
+            return;
+        }
+
+        const modal = new bootstrap.Modal(document.getElementById('genModal'));
+        document.getElementById('genModalTitle').textContent = 'Auto-Formatting Document...';
+        document.getElementById('genModalText').innerHTML = '<i class="fas fa-bolt" style="color:#f59e0b;"></i> Applying university-standard formatting to <strong>' + selectedFile.name + '</strong><br><small class="text-muted">Styles, headings, page numbers, tables, captions, references & more...</small>';
+        modal.show();
+
+        const form = document.getElementById('thesisForm');
+        const formData = new FormData(form);
+        formData.set('uploadedFile', selectedFile);
+
+        fetch('/WordFormatter/UploadAndFormat', { method: 'POST', body: formData })
+            .then(response => {
+                modal.hide();
+                // Reset modal title
+                document.getElementById('genModalTitle').textContent = 'Generating Thesis Document...';
+                document.getElementById('genModalText').textContent = 'Please wait while we create your professionally formatted thesis.';
+                if (response.ok) {
+                    const contentDisposition = response.headers.get('Content-Disposition');
+                    let fileName = selectedFile.name.replace('.docx', '_Formatted.docx');
+                    if (contentDisposition) {
+                        const match = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                        if (match && match[1]) fileName = match[1].replace(/['"]/g, '');
+                    }
+                    return response.blob().then(blob => ({ blob, fileName }));
+                } else {
+                    return response.json().then(err => { throw new Error(err.message || 'Formatting failed'); });
+                }
+            })
+            .then(({ blob, fileName }) => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = fileName;
+                document.body.appendChild(a); a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                showToast('Auto-format applied! Headings, page numbers, fonts, tables, captions & references formatted.', 'success');
+            })
+            .catch(err => {
+                showToast(err.message, 'danger');
+            });
+    }
+
+    // ─── Generate Thesis ───────────────────────────────────
+    function generateThesis() {
+        const form = document.getElementById('thesisForm');
+        const title = document.querySelector('[name="ThesisTitle"]').value.trim();
+        const author = document.querySelector('[name="AuthorName"]').value.trim();
+
+        if (!title) { showToast('Please enter the Thesis Title.', 'danger'); return; }
+        if (!author) { showToast('Please enter the Author Name.', 'danger'); return; }
+
+        const modal = new bootstrap.Modal(document.getElementById('genModal'));
+        modal.show();
+
+        const formData = new FormData(form);
+        fetch('/WordFormatter/Generate', { method: 'POST', body: formData })
+            .then(response => {
+                modal.hide();
+                if (response.ok) {
+                    const contentDisposition = response.headers.get('Content-Disposition');
+                    let fileName = 'Thesis.docx';
+                    if (contentDisposition) {
+                        const match = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+                        if (match && match[1]) fileName = match[1].replace(/['"]/g, '');
+                    }
+                    return response.blob().then(blob => ({ blob, fileName }));
+                } else {
+                    return response.json().then(err => { throw new Error(err.message || 'Generation failed'); });
+                }
+            })
+            .then(({ blob, fileName }) => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = fileName;
+                document.body.appendChild(a); a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+                showToast('Thesis generated successfully!', 'success');
+            })
+            .catch(err => {
+                showToast(err.message, 'danger');
+            });
+    }
+
+    // ─── Reset Form ────────────────────────────────────────
+    function resetForm() {
+        if (!confirm('Reset all settings to University Standard defaults?')) return;
+        loadPreset('UniversityStandard', document.querySelector('[data-preset="UniversityStandard"]'));
+        document.querySelector('[name="ThesisTitle"]').value = '';
+        document.querySelector('[name="AuthorName"]').value = '';
+        document.querySelector('[name="SupervisorName"]').value = '';
+        document.querySelector('[name="CoSupervisorName"]').value = '';
+        document.querySelector('[name="EnrollmentNo"]').value = '';
+        document.querySelector('[name="DepartmentName"]').value = '';
+        document.querySelector('[name="UniversityName"]').value = '';
+        document.querySelector('[name="FacultyName"]').value = '';
+        document.querySelector('[name="AbstractText"]').value = '';
+        document.querySelector('[name="AcknowledgementText"]').value = '';
+        document.querySelector('[name="DeclarationText"]').value = '';
+        showToast('Form reset to defaults.', 'info');
+    }
+
+    // ─── Toast Notification ────────────────────────────────
+    function showToast(msg, type) {
+        const existing = document.querySelector('.wf-toast');
+        if (existing) existing.remove();
+        const colors = { success: '#22c55e', danger: '#ef4444', info: '#3b82f6', warning: '#f59e0b' };
+        const icons = { success: 'fa-check-circle', danger: 'fa-exclamation-circle', info: 'fa-info-circle', warning: 'fa-exclamation-triangle' };
+        const toast = document.createElement('div');
+        toast.className = 'wf-toast';
+        toast.innerHTML = '<i class="fas ' + (icons[type]||icons.info) + ' me-2"></i>' + msg;
+        toast.style.cssText = 'position:fixed;top:80px;right:20px;z-index:99999;padding:12px 20px;border-radius:10px;background:#fff;color:#1e293b;box-shadow:0 4px 20px rgba(0,0,0,.15);border-left:4px solid ' + (colors[type]||colors.info) + ';font-size:14px;font-weight:500;max-width:400px;animation:slideIn .3s ease;';
+        document.body.appendChild(toast);
+        setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; setTimeout(() => toast.remove(), 300); }, 3500);
+    }
+
+    // ─── Preset Button Styles ──────────────────────────────
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.add('btn-outline-secondary');
+        btn.style.fontSize = '13px';
+        btn.style.borderRadius = '8px';
+        btn.style.padding = '6px 14px';
+    });
+    document.querySelector('.preset-btn.active')?.classList.replace('btn-outline-secondary', 'btn-primary');
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.preset-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-outline-secondary'); });
+            this.classList.remove('btn-outline-secondary');
+            this.classList.add('btn-primary');
+        });
+    });
+</script>
+<style>
+    @@keyframes slideIn { from { transform: translateX(120%); opacity:0; } to { transform: translateX(0); opacity:1; } }
+    .card-header[role="button"] { cursor: pointer; user-select: none; border-radius: 0 !important; }
+    .card-header[role="button"] .fa-chevron-down { transition: transform .3s; }
+    .card-header[role="button"][aria-expanded="false"] .fa-chevron-down { transform: rotate(-90deg); }
+    .form-check-input:checked { background-color: #6366f1; border-color: #6366f1; }
+    .form-label { margin-bottom: 2px; }
+</style>
+}

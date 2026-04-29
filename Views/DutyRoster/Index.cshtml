@@ -59,6 +59,7 @@
                         {
                             <th class="day-col">@dayNames[(int)day.DayOfWeek]<br /><span class="date-num">@day.Day</span></th>
                         }
+                        <th class="action-col no-print" style="min-width:50px;position:sticky;right:0;z-index:20;background:#212529;color:#fff;text-align:center;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -67,7 +68,15 @@
                         foreach (var emp in employees)
                         {
                             <tr>
-                                <td class="fw-bold bg-light emp-col">@emp.FullName.ToUpper()</td>
+                                <td class="fw-bold bg-light emp-col">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="emp-name-text">@emp.FullName.ToUpper()</span>
+                                        @if (!emp.IsActive)
+                                        {
+                                            <span class="badge bg-warning text-dark" style="font-size:0.6rem;">INACTIVE</span>
+                                        }
+                                    </div>
+                                </td>
                                 @foreach (var day in days)
                                 {
                                     var roster = rosters?.FirstOrDefault(r => r.EmployeeId == emp.Id && r.RosterDate.Date == day.Date);
@@ -80,6 +89,20 @@
                                         @displayText
                                     </td>
                                 }
+                                <td class="text-center action-cell no-print" style="position:sticky;right:0;z-index:20;background:#f8f9fa;border:1px solid #dee2e6;vertical-align:middle;">
+                                    @if (emp.IsActive)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" onclick="removeEmployee(@emp.Id, '@emp.FullName')" title="Remove from Roster">
+                                            <i class="fas fa-user-minus"></i>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-success" onclick="restoreEmployee(@emp.Id, '@emp.FullName')" title="Restore to Roster">
+                                            <i class="fas fa-user-plus"></i>
+                                        </button>
+                                    }
+                                </td>
                             </tr>
                         }
                     }
@@ -222,6 +245,43 @@
             location.reload();
         }
     }
+
+    // ─── Remove / Restore Employee ───
+    async function removeEmployee(empId, empName) {
+        if (!confirm(`Remove "${empName}" from roster?\n\nThis will:\n• Mark employee as INACTIVE\n• Set all future roster entries to OFF`)) return;
+
+        try {
+            const data = new URLSearchParams({ employeeId: empId });
+            const res = await fetch(baseUrl + '/DutyRoster/RemoveEmployee', { method: 'POST', body: data });
+            const result = await res.json();
+            if (result.success) {
+                alert(result.message);
+                location.reload();
+            } else {
+                alert('Error: ' + result.message);
+            }
+        } catch (err) {
+            alert('Network error: ' + err.message);
+        }
+    }
+
+    async function restoreEmployee(empId, empName) {
+        if (!confirm(`Restore "${empName}" back to active roster?`)) return;
+
+        try {
+            const data = new URLSearchParams({ employeeId: empId });
+            const res = await fetch(baseUrl + '/DutyRoster/RestoreEmployee', { method: 'POST', body: data });
+            const result = await res.json();
+            if (result.success) {
+                alert(result.message);
+                location.reload();
+            } else {
+                alert('Error: ' + result.message);
+            }
+        } catch (err) {
+            alert('Network error: ' + err.message);
+        }
+    }
 </script>
 
 <style>
@@ -290,6 +350,23 @@
     .roster-table .day-col .date-num { font-weight: 700; font-size: 0.85rem; }
     .roster-table .cell-off { background-color: #dee2e6 !important; color: #6c757d; font-weight: 600; }
     .roster-table .cell-leave { background-color: #fff3cd !important; color: #856404; font-weight: 600; }
+
+    /* ACTION COLUMN — STICKY RIGHT */
+    .roster-table th.action-col,
+    .roster-table td.action-cell {
+        position: sticky !important;
+        right: 0 !important;
+        min-width: 50px;
+        box-shadow: -3px 0 6px rgba(0,0,0,0.1);
+    }
+    .roster-table thead th.action-col {
+        z-index: 40 !important;
+        background-color: #212529 !important;
+        box-shadow: -3px 0 8px rgba(0,0,0,0.3);
+    }
+    .roster-table tbody tr:nth-child(even) td.action-cell {
+        background-color: #e9ecef !important;
+    }
 
     /* ========== PRINT STYLES ========== */
     @@media print {

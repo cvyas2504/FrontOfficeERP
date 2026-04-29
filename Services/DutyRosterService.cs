@@ -129,31 +129,32 @@ namespace FrontOfficeERP.Services
 
         public async Task SaveOrUpdateRoster(int employeeId, DateTime date, int? shiftId, string status, string? notes)
         {
+            // Ensure we never use shiftId=0 — it violates FK constraint
+            int? safeShiftId = (shiftId.HasValue && shiftId.Value > 0) ? shiftId : null;
+
             var existing = await _context.DutyRosters
                 .FirstOrDefaultAsync(dr => dr.EmployeeId == employeeId && dr.RosterDate == date);
 
             if (existing != null)
             {
-                if (status == "Off" || status == "Leave")
-                {
-                    existing.DutyShiftId = shiftId ?? existing.DutyShiftId;
-                    existing.Status = status;
-                }
-                else
-                {
-                    existing.DutyShiftId = shiftId ?? existing.DutyShiftId;
-                    existing.Status = status;
-                }
+                if (safeShiftId.HasValue)
+                    existing.DutyShiftId = safeShiftId.Value;
+                existing.Status = status;
                 existing.Notes = notes;
                 existing.UpdatedAt = DateTime.Now;
             }
             else
             {
+                // For new entries, must have a valid shift (not 0 — FK constraint)
+                int resolvedShiftId = safeShiftId ?? await _context.DutyShifts.Where(s => s.IsActive).Select(s => s.Id).FirstOrDefaultAsync();
+                if (resolvedShiftId <= 0)
+                    resolvedShiftId = 1; // fallback to first seeded shift
+
                 var roster = new DutyRoster
                 {
                     EmployeeId = employeeId,
                     RosterDate = date,
-                    DutyShiftId = shiftId ?? 0,
+                    DutyShiftId = resolvedShiftId,
                     Status = status,
                     Notes = notes,
                     CreatedAt = DateTime.Now,
@@ -182,7 +183,9 @@ namespace FrontOfficeERP.Services
                     {
                         // Weekly off logic (Sunday off by default)
                         string status = day.DayOfWeek == DayOfWeek.Sunday ? "Off" : "Working";
-                        int shiftId = status == "Off" ? 0 : (emp.DutyShiftId ?? defaultShiftId);
+                        // Never use 0 for DutyShiftId — FK constraint requires valid shift
+                        int shiftId = emp.DutyShiftId ?? defaultShiftId;
+                        if (shiftId <= 0) shiftId = 1; // fallback
 
                         _context.DutyRosters.Add(new DutyRoster
                         {

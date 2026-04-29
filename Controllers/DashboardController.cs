@@ -95,14 +95,14 @@ namespace FrontOfficeERP.Controllers
             }));
         }
 
-        // POST: Broadcast new notification (admin only)
+        // POST: Broadcast new notification (admin or granted user)
         [HttpPost]
         public async Task<IActionResult> BroadcastNotification([FromBody] BroadcastNotificationRequest? request)
         {
             try
             {
-                if (!_authService.IsAdmin())
-                    return Json(new { success = false, message = "Only admin can broadcast notifications." });
+                if (!_authService.IsAdmin() && !_authService.HasModuleAccess("BroadcastNotification"))
+                    return Json(new { success = false, message = "Access denied. You need Broadcast Notification permission." });
 
                 if (request == null || string.IsNullOrWhiteSpace(request.Message))
                     return Json(new { success = false, message = "Message is required." });
@@ -145,11 +145,11 @@ namespace FrontOfficeERP.Controllers
             }
         }
 
-        // POST: Delete/deactivate a notification (admin only)
+        // POST: Delete/deactivate a notification (admin or granted user)
         [HttpPost]
         public async Task<IActionResult> DeleteNotification(int id)
         {
-            if (!_authService.IsAdmin())
+            if (!_authService.IsAdmin() && !_authService.HasModuleAccess("BroadcastNotification"))
                 return Json(new { success = false, message = "Access denied." });
 
             var notification = await _context.LiveNotifications.FindAsync(id);
@@ -162,11 +162,11 @@ namespace FrontOfficeERP.Controllers
             return Json(new { success = false, message = "Notification not found." });
         }
 
-        // POST: Clear all notifications (admin only)
+        // POST: Clear all notifications (admin or granted user)
         [HttpPost]
         public async Task<IActionResult> ClearAllNotifications()
         {
-            if (!_authService.IsAdmin())
+            if (!_authService.IsAdmin() && !_authService.HasModuleAccess("BroadcastNotification"))
                 return Json(new { success = false, message = "Access denied." });
 
             await _context.LiveNotifications

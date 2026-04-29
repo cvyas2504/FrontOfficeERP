@@ -123,7 +123,8 @@ namespace FrontOfficeERP.Services
             {
                 using var conn = new SqlConnection(_connStr);
                 await conn.OpenAsync();
-                // Check if already exists
+
+                // ── 1. Upsert LiveScreenAccess table ──
                 using var checkCmd = new SqlCommand(
                     "SELECT COUNT(*) FROM LiveScreenAccess WHERE UserId = @UserId", conn);
                 checkCmd.Parameters.AddWithValue("@UserId", userId);
@@ -131,7 +132,6 @@ namespace FrontOfficeERP.Services
 
                 if (exists)
                 {
-                    // Update existing
                     using var updateCmd = new SqlCommand(
                         "UPDATE LiveScreenAccess SET CanUpload = 1, GrantedBy = @GrantedBy, GrantedAt = GETDATE() WHERE UserId = @UserId", conn);
                     updateCmd.Parameters.AddWithValue("@UserId", userId);
@@ -140,7 +140,6 @@ namespace FrontOfficeERP.Services
                 }
                 else
                 {
-                    // Insert new
                     using var insertCmd = new SqlCommand(
                         "INSERT INTO LiveScreenAccess (UserId, UserName, CanUpload, GrantedBy) VALUES (@UserId, @UserName, 1, @GrantedBy)", conn);
                     insertCmd.Parameters.AddWithValue("@UserId", userId);
@@ -148,23 +147,94 @@ namespace FrontOfficeERP.Services
                     insertCmd.Parameters.AddWithValue("@GrantedBy", grantedBy);
                     await insertCmd.ExecuteNonQueryAsync();
                 }
+
+                // ── 2. Sync UserModuleAccesses — LiveScreenUpload ──
+                await SyncModuleAccess(conn, userId, "LiveScreenUpload", true);
+                // ── 3. Sync UserModuleAccesses — LiveScreenAccess ──
+                await SyncModuleAccess(conn, userId, "LiveScreenAccess", true);
+
                 return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[LiveScreen] GrantAccessAsync error: {ex.Message}");
+                return false;
+            }
         }
 
-        public async Task<bool> RevokeAccessAsync(int id)
+        public async Task<bool> RevokeAccessAsync(int id, string? userId = null)
         {
             try
             {
                 using var conn = new SqlConnection(_connStr);
                 await conn.OpenAsync();
-                using var cmd = new SqlCommand("DELETE FROM LiveScreenAccess WHERE Id = @Id", conn);
-                cmd.Parameters.AddWithValue("@Id", id);
-                await cmd.ExecuteNonQueryAsync();
+
+                // If userId not provided, look it up from LiveScreenAccess
+                if (string.IsNullOrEmpty(userId))
+                {
+                    using var lookupCmd = new SqlCommand(
+                        "SELECT UserId FROM LiveScreenAccess WHERE Id = @Id", conn);
+                    lookupCmd.Parameters.AddWithValue("@Id", id);
+                    var result = await lookupCmd.ExecuteScalarAsync();
+                    if (result == null) return false;
+                    userId = result.ToString();
+                }
+
+                // ── 1. Delete from LiveScreenAccess ──
+                using var deleteCmd = new SqlCommand("DELETE FROM LiveScreenAccess WHERE Id = @Id", conn);
+                deleteCmd.Parameters.AddWithValue("@Id", id);
+                await deleteCmd.ExecuteNonQueryAsync();
+
+                // ── 2. Remove from UserModuleAccesses ──
+                await SyncModuleAccess(conn, userId!, "LiveScreenUpload", false);
+                await SyncModuleAccess(conn, userId!, "LiveScreenAccess", false);
+
                 return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[LiveScreen] RevokeAccessAsync error: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Helper: Insert or delete a module access row in UserModuleAccesses.
+        /// When grant=false, removes the row so the session picks it up on next login.
+        /// </summary>
+        private async Task SyncModuleAccess(SqlConnection conn, string userId, string moduleName, bool grant)
+        {
+            try
+            {
+                if (grant)
+                {
+                    // Upsert: delete first then insert (avoids duplicate key)
+                    using var delCmd = new SqlCommand(
+                        "DELETE FROM UserModuleAccesses WHERE UserId = @UserId AND ModuleName = @ModuleName", conn);
+                    delCmd.Parameters.AddWithValue("@UserId", int.Parse(userId));
+                    delCmd.Parameters.AddWithValue("@ModuleName", moduleName);
+                    await delCmd.ExecuteNonQueryAsync();
+
+                    using var insCmd = new SqlCommand(
+                        "INSERT INTO UserModuleAccesses (UserId, ModuleName, CanView, CanCreate, CanEdit, CanDelete, CanPrint, CreatedAt) " +
+                        "VALUES (@UserId, @ModuleName, 1, 0, 0, 0, 0, GETDATE())", conn);
+                    insCmd.Parameters.AddWithValue("@UserId", int.Parse(userId));
+                    insCmd.Parameters.AddWithValue("@ModuleName", moduleName);
+                    await insCmd.ExecuteNonQueryAsync();
+                }
+                else
+                {
+                    using var delCmd = new SqlCommand(
+                        "DELETE FROM UserModuleAccesses WHERE UserId = @UserId AND ModuleName = @ModuleName", conn);
+                    delCmd.Parameters.AddWithValue("@UserId", int.Parse(userId));
+                    delCmd.Parameters.AddWithValue("@ModuleName", moduleName);
+                    await delCmd.ExecuteNonQueryAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[LiveScreen] SyncModuleAccess({moduleName}) error: {ex.Message}");
+            }
         }
 
         // ─── USERS LIST (for admin to pick) ────────────────
@@ -172,22 +242,80 @@ namespace FrontOfficeERP.Services
         public async Task<List<(string Id, string Name)>> GetAllUsersAsync()
         {
             var list = new List<(string, string)>();
+
+            // ── Level 1: Full query with IsActive filter + Employee full name ──
             try
             {
                 using var conn = new SqlConnection(_connStr);
                 await conn.OpenAsync();
-                using var cmd = new SqlCommand(
-                    "SELECT Id, EmployeeName FROM Employees ORDER BY EmployeeName", conn);
+                using var cmd = new SqlCommand(@"
+                    SELECT u.Id, ISNULL(e.FullName, u.Username) AS DisplayName
+                    FROM Users u
+                    LEFT JOIN Employees e ON u.EmployeeId = e.Id
+                    WHERE u.IsActive = 1
+                    ORDER BY DisplayName", conn);
                 using var reader = await cmd.ExecuteReaderAsync();
                 while (await reader.ReadAsync())
                 {
                     var id = reader["Id"]?.ToString() ?? "";
-                    var name = reader["EmployeeName"]?.ToString() ?? "";
+                    var name = reader["DisplayName"]?.ToString() ?? "";
+                    if (!string.IsNullOrWhiteSpace(id))
+                        list.Add((id, name));
+                }
+                if (list.Count > 0) return list;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[LiveScreen] GetAllUsers L1 error: {ex.Message}");
+            }
+
+            // ── Level 2: Without IsActive filter (fallback) ──
+            try
+            {
+                list.Clear();
+                using var conn = new SqlConnection(_connStr);
+                await conn.OpenAsync();
+                using var cmd = new SqlCommand(@"
+                    SELECT u.Id, ISNULL(e.FullName, u.Username) AS DisplayName
+                    FROM Users u
+                    LEFT JOIN Employees e ON u.EmployeeId = e.Id
+                    ORDER BY DisplayName", conn);
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var id = reader["Id"]?.ToString() ?? "";
+                    var name = reader["DisplayName"]?.ToString() ?? "";
+                    if (!string.IsNullOrWhiteSpace(id))
+                        list.Add((id, name));
+                }
+                if (list.Count > 0) return list;
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[LiveScreen] GetAllUsers L2 error: {ex.Message}");
+            }
+
+            // ── Level 3: Simple query without JOIN ( Employees table may not exist yet ) ──
+            try
+            {
+                list.Clear();
+                using var conn = new SqlConnection(_connStr);
+                await conn.OpenAsync();
+                using var cmd = new SqlCommand("SELECT Id, Username FROM Users ORDER BY Username", conn);
+                using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var id = reader["Id"]?.ToString() ?? "";
+                    var name = reader["Username"]?.ToString() ?? "";
                     if (!string.IsNullOrWhiteSpace(id))
                         list.Add((id, name));
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[LiveScreen] GetAllUsers L3 error: {ex.Message}");
+            }
+
             return list;
         }
     }

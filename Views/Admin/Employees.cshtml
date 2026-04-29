@@ -36,9 +36,18 @@
                                 <button class="btn btn-sm btn-outline-primary" onclick='editEmployee(@emp.Id,"@emp.FullName","@emp.EmployeeCode","@emp.Designation","@emp.Department","@(emp.Phone?? "")","@(emp.Email?? "")","@emp.DateOfJoining.ToString("yyyy-MM-dd")",@(emp.DutyShiftId??0),@emp.IsActive.ToString().ToLower())'>
                                     <i class="fas fa-edit"></i>
                                 </button>
-                                <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Delete this employee?'))location.href=baseUrl+'/Admin/DeleteEmployee/@emp.Id'">
-                                    <i class="fas fa-trash"></i>
-                                </button>
+                                @if (emp.IsActive)
+                                {
+                                    <button class="btn btn-sm btn-outline-danger" onclick="if(confirm('Deactivate employee &quot;@(emp.FullName)&quot;?\n\nThey will be marked as inactive and removed from the duty roster.'))location.href=baseUrl+'/Admin/DeleteEmployee/@emp.Id'" title="Deactivate">
+                                        <i class="fas fa-user-slash"></i>
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-sm btn-outline-success" onclick="if(confirm('Activate employee &quot;@(emp.FullName)&quot;?'))location.href=baseUrl+'/Admin/ActivateEmployee/@emp.Id'" title="Activate">
+                                        <i class="fas fa-user-check"></i>
+                                    </button>
+                                }
                             </td>
                         </tr>
                     }
